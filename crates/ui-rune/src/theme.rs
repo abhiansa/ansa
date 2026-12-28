@@ -96,8 +96,6 @@ pub(crate) struct Theme {
     pub tile: Color,
     /// Glass tint painted over the platform material.
     pub glass_tint: Color,
-    /// Specular highlight along the glass rim.
-    pub glass_rim: Color,
     /// Whether translucent glass surfaces are active.
     pub glass: bool,
     /// Whether the palette is dark.
@@ -107,6 +105,7 @@ pub(crate) struct Theme {
 impl Theme {
     pub(crate) fn new(light: bool, glass: bool) -> Self {
         if light {
+            let text = rgb(0x171717);
             Self {
                 background: rgb(0xffffff),
                 surface: if glass {
@@ -119,9 +118,11 @@ impl Theme {
                 } else {
                     rgb(0xe4e4e4)
                 },
-                text: rgb(0x171717),
-                muted_text: if glass { rgb(0x3f3f3f) } else { rgb(0x4b4b4b) },
-                faint: rgb(0x717171),
+                text,
+                // Light glass can pick up a dark backdrop, so use the same
+                // ink for small labels and icons as for primary text.
+                muted_text: if glass { text } else { rgb(0x4b4b4b) },
+                faint: if glass { text } else { rgb(0x717171) },
                 accent: rgb(0x171717),
                 accent_strong: rgb(0x2c2c2c),
                 on_accent: rgb(0xffffff),
@@ -153,7 +154,6 @@ impl Theme {
                     rgb(0xf2f2f2)
                 },
                 glass_tint: rgb(0xf8f8f8).alpha(0.24),
-                glass_rim: Color::WHITE.alpha(0.65),
                 glass,
                 dark: false,
             }
@@ -204,7 +204,6 @@ impl Theme {
                     rgb(0x242424)
                 },
                 glass_tint: rgb(0x121212).alpha(0.50),
-                glass_rim: Color::WHITE.alpha(0.34),
                 glass,
                 dark: true,
             }
@@ -220,8 +219,8 @@ impl Theme {
     pub(crate) fn floating_fill(self, raised: bool) -> Color {
         if self.glass {
             match (self.dark, raised) {
-                (true, true) => rgb(0x282828).alpha(0.62),
-                (true, false) => rgb(0x1a1a1a).alpha(0.50),
+                (true, true) => rgb(0x414141).alpha(0.74),
+                (true, false) => rgb(0x323232).alpha(0.68),
                 (false, true) => Color::WHITE.alpha(0.60),
                 (false, false) => Color::WHITE.alpha(0.42),
             }
@@ -244,79 +243,20 @@ impl Theme {
     /// In-window glass must sample our own content (including camera frames),
     /// so it is composited above the content instead of using a native underlay.
     pub(crate) fn popup(self, surface: El, blur: f32) -> El {
+        let surface = surface.shadow_outside().box_shadow(self.elevation_shadow());
         if self.glass {
-            let (top, bottom) = if self.dark {
-                (rgb(0x303030).alpha(0.87), rgb(0x171717).alpha(0.84))
+            let tint = if self.dark {
+                rgb(0x262626).alpha(0.88)
             } else {
-                (Color::WHITE.alpha(0.92), rgb(0xf0f0f0).alpha(0.83))
+                rgb(0xf8f8f8).alpha(0.90)
             };
-            self.glass_finish(surface, blur).gradient(top, bottom)
-        } else {
-            surface.fill(self.surface).border(1.0, self.border_strong)
-        }
-    }
-
-    /// Apply the same top-lit rim and vibrancy to floating glass controls.
-    pub(crate) fn glass_finish(self, surface: El, blur: f32) -> El {
-        surface
-            .continuous_corners()
-            .backdrop_blur(BackdropBlur::new(blur).saturate(1.08))
-            .border_gradient(
-                1.0,
-                Color::WHITE.alpha(if self.dark { 0.31 } else { 0.85 }),
-                if self.dark {
-                    Color::WHITE.alpha(0.15)
-                } else {
-                    Color::BLACK.alpha(0.17)
-                },
-            )
-    }
-
-    /// Small controls take the same directional light without another backdrop pass.
-    pub(crate) fn control(self, surface: El, fill: Color, border: Color) -> El {
-        let surface = surface.fill(fill);
-        if self.glass {
             surface
-                .gradient(
-                    Color::WHITE.alpha(if self.dark { 0.08 } else { 0.31 }),
-                    Color::WHITE.alpha(0.0),
-                )
-                .border_gradient(
-                    1.0,
-                    Color::WHITE.alpha(if self.dark { 0.23 } else { 0.76 }),
-                    border,
-                )
+                .continuous_corners()
+                .backdrop_blur(BackdropBlur::new(blur).saturate(1.08))
+                .fill(tint)
         } else {
-            surface.border(1.0, border)
+            surface.fill(self.surface)
         }
-    }
-
-    /// The window's glass edge and reflection sit above the native material
-    /// and below the content, including when a compositor cannot blur.
-    pub(crate) fn window_sheen(self, surface: El) -> El {
-        let strength = if self.dark { 0.23 } else { 0.54 };
-        surface
-            .border_gradient(
-                1.0,
-                self.glass_rim,
-                if self.dark {
-                    Color::WHITE.alpha(0.10)
-                } else {
-                    Color::BLACK.alpha(0.16)
-                },
-            )
-            .child(
-                el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                    .radial_gradient(
-                        [0.13, 0.0],
-                        465.0,
-                        [
-                            (0.0, Color::WHITE.alpha(strength)),
-                            (0.48, Color::WHITE.alpha(strength * 0.39)),
-                            (1.0, Color::WHITE.alpha(0.0)),
-                        ],
-                    ),
-            )
     }
 
     /// Use AppKit's live material with a small tint above it to keep the
@@ -361,27 +301,20 @@ impl Theme {
         }
     }
 
-    /// Layered elevation shadows: contact + ambient, like a floating glass panel.
-    pub(crate) fn panel_shadows(self) -> [Shadow; 2] {
-        let ambient_alpha = if self.dark { 0.40 } else { 0.18 };
-        let contact_alpha = if self.dark { 0.34 } else { 0.12 };
-        [
-            Shadow {
-                x: 0.0,
-                y: 2.0,
-                blur: 6.0,
-                spread: 0.0,
-                color: Color::BLACK.alpha(contact_alpha),
-                inset: false,
-            },
-            Shadow {
-                x: 0.0,
-                y: 16.0,
-                blur: 44.0,
-                spread: -6.0,
-                color: Color::BLACK.alpha(ambient_alpha),
-                inset: false,
-            },
-        ]
+    /// Theme-specific opacity for the neutral black shadow on floating surfaces.
+    pub(crate) fn elevation_shadow_color(self) -> Color {
+        Color::BLACK.alpha(if self.dark { 0.48 } else { 0.46 })
+    }
+
+    /// Soft, centered shadow for the launcher window and popovers.
+    pub(crate) fn elevation_shadow(self) -> Shadow {
+        Shadow {
+            x: 0.0,
+            y: 0.0,
+            blur: 10.0,
+            spread: 0.0,
+            color: self.elevation_shadow_color(),
+            inset: false,
+        }
     }
 }

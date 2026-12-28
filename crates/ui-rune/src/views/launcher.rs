@@ -54,7 +54,8 @@ fn logo_style(size: f32) -> TextStyle {
 pub(crate) const MAX_SEARCH_RESULTS: usize = 24;
 
 pub(super) fn keycap(label: &str, t: Theme) -> El {
-    t.control(row(), t.tile, t.border)
+    row()
+        .fill(t.tile)
         .h(20.0)
         .min_w(20.0)
         .px(5.0)
@@ -67,7 +68,8 @@ fn ghost_button<F>(key: &'static str, label: &'static str, t: Theme, f: F) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    t.control(row(), t.tile, t.border)
+    row()
+        .fill(t.tile)
         .key(key)
         .role("button")
         .label(label)
@@ -97,8 +99,8 @@ where
     let label = label.into();
     let fill = if primary { t.accent_fill() } else { t.tile };
     let ink = if primary { t.on_accent } else { t.text };
-    let border = if primary { CLEAR } else { t.border };
-    t.control(row(), fill, border)
+    row()
+        .fill(fill)
         .key(key)
         .role("button")
         .label(label.clone())
@@ -125,13 +127,7 @@ fn icon_button<F>(
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    let surface = if t.glass && key != "header-settings" {
-        t.control(el(), t.tile, t.border)
-    } else {
-        el().fill(CLEAR)
-    };
-    surface
-        .key(key)
+    el().key(key)
         .role("button")
         .label(label)
         .help(label)
@@ -422,41 +418,9 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .radius(radius)
         .continuous_corners()
         .clip_rounded(radius)
-        .fill(t.panel_fill(effective_glass))
-        .border(
-            1.0,
-            if effective_glass {
-                t.glass_rim
-            } else {
-                t.border
-            },
-        );
-
-    if !(s.demo && s.demo_shadow_disabled) {
-        let shadows = t.panel_shadows();
-        for shadow in shadows {
-            panel = panel.box_shadow(shadow);
-        }
-    }
-    if cfg!(target_os = "macos") && effective_glass {
-        panel = t.macos_window_glass(panel);
-    } else if effective_glass {
-        let mut params = MaterialParams::new().saturation(1.08);
-        #[cfg(windows)]
-        {
-            params = params
-                .tint(t.background)
-                .tint_opacity(if t.dark { 0.66 } else { 0.06 })
-                .luminosity_opacity(if t.dark { 0.62 } else { 0.38 });
-        }
-        #[cfg(not(windows))]
-        {
-            params = params.luminosity_opacity(0.58).tint_opacity(0.10);
-        }
-        panel = panel.system_material_with(SystemMaterial::Glass, params);
-    }
-    if t.glass {
-        panel = t.window_sheen(panel);
+        .fill(t.panel_fill(effective_glass));
+    if effective_glass {
+        panel = launcher_glass(panel, &t);
     }
 
     // Header / search row. Open Camera is edge-to-edge and draws its own
@@ -540,6 +504,24 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         panel = panel.child(deeplink_confirm_card(confirm, &t, ui_scale));
     }
 
+    let outline = el()
+        .key("panel-outline")
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .radius(radius)
+        .border(1.0 / ui_scale, t.border)
+        .inert();
+    panel = panel.child(outline.continuous_corners());
+
+    // The panel clips its contents; the shadow needs to paint outside that clip.
+    let mut frame = col().key("panel-frame");
+    if !(s.demo && s.demo_shadow_disabled) {
+        frame = frame
+            .radius(radius)
+            .continuous_corners()
+            .shadow_outside()
+            .box_shadow(t.elevation_shadow());
+    }
+
     let mut root = el()
         .key("root")
         .w_full()
@@ -547,7 +529,7 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .padding(margin)
         .justify_start()
         .items_start()
-        .child(panel);
+        .child(frame.child(panel));
     if s.ai.config.enabled {
         root = root.on_drop_files(
             |s: &mut Launcher, files: &[std::path::PathBuf], _tx: &mut Tx| {
@@ -558,6 +540,22 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         );
     }
     root
+}
+
+fn launcher_glass(surface: El, t: &Theme) -> El {
+    if cfg!(target_os = "macos") {
+        return t.macos_window_glass(surface);
+    }
+    let params = MaterialParams::new().saturation(1.08);
+    let params = if cfg!(windows) {
+        params
+            .tint(t.background)
+            .tint_opacity(if t.dark { 0.66 } else { 0.06 })
+            .luminosity_opacity(if t.dark { 0.62 } else { 0.38 })
+    } else {
+        params.luminosity_opacity(0.58).tint_opacity(0.10)
+    };
+    surface.system_material_with(SystemMaterial::Glass, params)
 }
 
 fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El {
@@ -702,13 +700,8 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
                 _ => None,
             })
             .unwrap_or(ClipboardTypeFilter::All);
-        let fill = if s.local.clipboard_type_open {
-            t.selected(t.glass)
-        } else {
-            CLEAR
-        };
         bar = bar.child(
-            t.control(row(), fill, CLEAR)
+            row()
                 .key("clipboard-type")
                 .role("button")
                 .label("Filter clipboard type")
@@ -741,9 +734,8 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
         && !mode.is_manager()
     {
         let filter_label = s.extension_filter_label();
-        let open = mode.filter_open;
         bar = bar.child(
-            t.control(row(), if open { t.selected(t.glass) } else { CLEAR }, CLEAR)
+            row()
                 .key("extension-filter")
                 .role("button")
                 .label(format!("Filter: {filter_label}"))
@@ -776,7 +768,7 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
         && s.ai.config.enabled
     {
         bar = bar.child(
-            t.control(row(), CLEAR, CLEAR)
+            row()
                 .key("header-ask-ai")
                 .role("button")
                 .label("Ask AI")
@@ -793,7 +785,7 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
                     s.open_quick_ai("", tx);
                 })
                 .child(text("Ask AI").font(sans(12.0, 500.0)).color(t.muted_text))
-                .child(keycap("Tab", *t)),
+                .child(keycap("Tab", *t).fill(CLEAR)),
         );
     }
     bar = bar.child(icon_button(
@@ -1301,21 +1293,16 @@ fn emoji_view(s: &Launcher, t: &Theme) -> El {
     )
 }
 
-/// Continuous floating pill palette: plate fill, glass sheen, border, hover,
-/// label text and keycap fill/border/text. Launcher pills resolve it directly
-/// from the active Theme; camera pills interpolate their dark and light glass
-/// palettes while the adaptive foreground transitions.
+/// Launcher pills use the active theme. Camera pills interpolate these colors
+/// between light and dark as the video backdrop changes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct FloatingPillPalette {
     pub(crate) fill: Color,
-    pub(crate) sheen_top: Color,
-    rim_top: Color,
-    pub(crate) border: Color,
+    shadow: Color,
     pub(crate) hover: Color,
     pub(crate) text: Color,
     pub(crate) muted_text: Color,
     pub(crate) keycap_fill: Color,
-    pub(crate) keycap_border: Color,
     pub(crate) keycap_text: Color,
     pub(crate) glass: bool,
 }
@@ -1331,27 +1318,13 @@ fn lerp_pill_color(a: Color, b: Color, t: f32) -> Color {
 
 impl FloatingPillPalette {
     pub(crate) fn from_theme(t: &Theme, panel_open: bool) -> Self {
-        let sheen_top = if t.glass {
-            Color::WHITE.alpha(if t.dark { 0.12 } else { 0.52 })
-        } else if t.dark {
-            Color::WHITE.alpha(if panel_open { 0.09 } else { 0.06 })
-        } else {
-            Color::WHITE.alpha(0.45)
-        };
         Self {
             fill: t.floating_fill(panel_open),
-            sheen_top,
-            rim_top: Color::WHITE.alpha(if t.dark { 0.34 } else { 0.76 }),
-            border: if panel_open {
-                t.border_strong
-            } else {
-                t.border
-            },
+            shadow: t.elevation_shadow_color(),
             hover: t.hover,
             text: t.text,
             muted_text: t.muted_text,
             keycap_fill: t.tile,
-            keycap_border: t.border,
             keycap_text: t.muted_text,
             glass: t.glass,
         }
@@ -1361,21 +1334,18 @@ impl FloatingPillPalette {
         let t = t.clamp(0.0, 1.0);
         Self {
             fill: lerp_pill_color(self.fill, other.fill, t),
-            sheen_top: lerp_pill_color(self.sheen_top, other.sheen_top, t),
-            rim_top: lerp_pill_color(self.rim_top, other.rim_top, t),
-            border: lerp_pill_color(self.border, other.border, t),
+            shadow: lerp_pill_color(self.shadow, other.shadow, t),
             hover: lerp_pill_color(self.hover, other.hover, t),
             text: lerp_pill_color(self.text, other.text, t),
             muted_text: lerp_pill_color(self.muted_text, other.muted_text, t),
             keycap_fill: lerp_pill_color(self.keycap_fill, other.keycap_fill, t),
-            keycap_border: lerp_pill_color(self.keycap_border, other.keycap_border, t),
             keycap_text: lerp_pill_color(self.keycap_text, other.keycap_text, t),
             glass: if t >= 0.5 { other.glass } else { self.glass },
         }
     }
 }
 
-fn keycap_styled(label: &str, fill: Color, border: Color, text_color: Color) -> El {
+fn keycap_styled(label: &str, fill: Color, text_color: Color) -> El {
     row()
         .h(20.0)
         .min_w(20.0)
@@ -1383,7 +1353,6 @@ fn keycap_styled(label: &str, fill: Color, border: Color, text_color: Color) -> 
         .center()
         .radius(6.0)
         .fill(fill)
-        .border(1.0, border)
         .child(text(label).font(mono(10.0, 500.0)).color(text_color))
 }
 
@@ -1401,27 +1370,24 @@ pub(crate) fn floating_pill_with_palette(
         .px(12.0)
         .gap(7.0)
         .center()
-        .radius(18.0);
+        .radius(18.0)
+        .fill(palette.fill);
     let pill = if palette.glass {
         pill.continuous_corners()
-            .fill(palette.fill)
             .backdrop_blur(BackdropBlur::new(16.0).saturate(1.08))
-            .gradient(palette.sheen_top, Color::WHITE.alpha(0.0))
-            .border_gradient(1.0, palette.rim_top, palette.border)
     } else {
-        pill.fill(palette.fill)
-            .gradient(palette.sheen_top, Color::WHITE.alpha(0.0))
-            .border(1.0, palette.border)
+        pill
     };
-    pill.box_shadow(rune::Shadow {
-        x: 0.0,
-        y: 4.0,
-        blur: 16.0,
-        spread: -2.0,
-        color: Color::BLACK.alpha(if palette.glass { 0.22 } else { 0.32 }),
-        inset: false,
-    })
-    .hover(palette.hover)
+    pill.shadow_outside()
+        .box_shadow(rune::Shadow {
+            x: 0.0,
+            y: 0.0,
+            blur: 6.0,
+            spread: 0.0,
+            color: palette.shadow,
+            inset: false,
+        })
+        .hover(palette.hover)
 }
 
 pub(crate) fn floating_pill(key: &'static str, label: String, panel_open: bool, t: &Theme) -> El {
@@ -1508,13 +1474,11 @@ pub(crate) fn floating_actions_button_with_palette(palette: FloatingPillPalette)
                 .child(keycap_styled(
                     keys[0],
                     palette.keycap_fill,
-                    palette.keycap_border,
                     palette.keycap_text,
                 ))
                 .child(keycap_styled(
                     keys[1],
                     palette.keycap_fill,
-                    palette.keycap_border,
                     palette.keycap_text,
                 )),
         )
@@ -2695,14 +2659,6 @@ fn clipboard_type_menu(s: &Launcher, t: &Theme, scale: f32) -> El {
                 .gap(2.0)
                 .radius(CARD_RADIUS)
                 .continuous_corners()
-                .box_shadow(rune::Shadow {
-                    x: 0.0,
-                    y: 10.0,
-                    blur: 28.0,
-                    spread: -4.0,
-                    color: Color::BLACK.alpha(0.38),
-                    inset: false,
-                })
                 .on_press(|_: &mut Launcher, _: &mut Tx| {})
                 .child(items),
         )
@@ -2899,8 +2855,7 @@ where
         .px(8.0)
         .center()
         .radius(7.0)
-        .fill(CLEAR)
-        .border(1.0, t.border)
+        .fill(t.tile)
         .hover(t.hover)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
@@ -3977,7 +3932,6 @@ fn window_editor_view(
                             } else {
                                 t.surface
                             })
-                            .border(1.0, t.border)
                             .hover(t.hover)
                             .cursor(Cursor::Pointer)
                             .on_press(move |s: &mut Launcher, tx: &mut Tx| {
@@ -4067,7 +4021,6 @@ fn window_editor_view(
                         } else {
                             t.tile
                         })
-                        .border(1.0, t.border)
                         .hover(t.hover)
                         .cursor(Cursor::Pointer)
                         .on_press(move |s: &mut Launcher, tx: &mut Tx| {
@@ -4986,14 +4939,6 @@ fn action_panel(
         .gap(0.0)
         .radius(MODAL_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .on_press(|_: &mut Launcher, _: &mut Tx| {})
         .child(header)
         .child(
@@ -5068,15 +5013,7 @@ fn clipboard_editor(s: &Launcher, t: &Theme) -> El {
         .padding(16.0)
         .gap(10.0)
         .radius(MODAL_RADIUS)
-        .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        });
+        .continuous_corners();
     card = card.child(
         text("Edit Clipboard Text")
             .font(sans(15.0, 600.0))
@@ -5253,14 +5190,6 @@ fn clipboard_quick_look(s: &Launcher, t: &Theme, scale: f32) -> El {
         .gap(10.0)
         .radius(MODAL_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .child(header)
         .child(body);
     modal_overlay(card)
@@ -5269,26 +5198,14 @@ fn clipboard_quick_look(s: &Launcher, t: &Theme, scale: f32) -> El {
 fn spotify_login_prompt(t: &Theme) -> El {
     let configured = ansa_extensions::spotify_login_configured();
     let redirect = ansa_extensions::spotify_login_redirect_uri();
-    let surface = if t.glass {
-        t.popup(col(), 18.0)
-    } else {
-        col().fill(t.surface).border(1.0, t.border_strong)
-    };
-    let mut card = surface
+    let mut card = t
+        .popup(col(), 18.0)
         .key("spotify-login-prompt")
         .w(440.0)
         .padding(20.0)
         .gap(11.0)
         .radius(MODAL_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .child(
             text("Log in with Spotify")
                 .font(sans(18.0, 650.0))
@@ -5382,14 +5299,6 @@ fn clipboard_confirm(s: &Launcher, t: &Theme) -> El {
         .gap(10.0)
         .radius(MODAL_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .child(text(title).font(sans(15.0, 600.0)).color(t.text))
         .child(
             text(body)
@@ -5431,14 +5340,6 @@ fn alias_editor(s: &Launcher, t: &Theme) -> El {
         .gap(10.0)
         .radius(MODAL_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .child(
             text(format!("Alias for {}", target.as_str()))
                 .font(sans(14.0, 600.0))
@@ -5507,13 +5408,6 @@ where
         t.tile
     };
     let ink = if primary { t.on_accent } else { t.text };
-    let border = if focused {
-        t.accent
-    } else if primary {
-        CLEAR
-    } else {
-        t.border
-    };
     row()
         .key(key)
         .role("button")
@@ -5525,7 +5419,6 @@ where
         .center()
         .radius(CONTROL_RADIUS)
         .fill(fill)
-        .border(if focused { 1.5 } else { 1.0 }, border)
         .hover(if primary { t.accent_strong } else { t.hover })
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
@@ -5545,14 +5438,6 @@ fn deeplink_confirm_card(confirm: &crate::app::DeeplinkConfirm, t: &Theme, scale
         .gap(0.0)
         .radius(MODAL_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .on_press(|_: &mut Launcher, _: &mut Tx| {});
     let header = row()
         .w_full()
@@ -5792,7 +5677,6 @@ fn setup_control_row(
         .items_center()
         .radius(ROW_RADIUS)
         .fill(if focused { t.selected(glass) } else { t.tile })
-        .border(1.0, if focused { t.border_strong } else { t.border })
         .hover(t.hover)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| s.setup_activate(control, tx))
@@ -5848,7 +5732,6 @@ where
         .gap(5.0)
         .radius(CONTROL_RADIUS)
         .fill(if focused { t.selected(glass) } else { t.tile })
-        .border(1.0, if focused { t.border_strong } else { t.border })
         .hover(t.hover)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))

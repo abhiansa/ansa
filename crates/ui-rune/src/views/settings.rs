@@ -6,8 +6,8 @@ use ansa_domain::{Command, CommandKind};
 use ansa_platform_api::host_lifecycle::HostBackend;
 use ansa_storage::{LauncherPreferences, SettingKey, SettingValue};
 use rune::{
-    Align, BackdropBlur, Color, Cursor, Cx, El, HasPopup, ScrollSpec, Shadow, Side, TextStyle, Tx,
-    col, el, icon, row, text,
+    Align, BackdropBlur, Color, Cursor, Cx, El, HasPopup, ScrollSpec, Side, TextStyle, Tx, col, el,
+    icon, row, text,
 };
 
 use crate::Launcher;
@@ -33,7 +33,8 @@ fn mono(size: f32, weight: f32) -> TextStyle {
 }
 
 fn keycap(label: &str, t: &Theme) -> El {
-    t.control(row(), t.surface_raised, t.border)
+    row()
+        .fill(t.surface_raised)
         .h(22.0)
         .min_w(22.0)
         .px(6.0)
@@ -223,28 +224,25 @@ fn segmented(label: &str, detail: &str, options: [SegmentOption; 2], t: &Theme) 
     let mut control = row().gap(4.0);
     for (name, active, action) in options {
         control = control.child(
-            t.control(
-                row(),
-                if active { t.accent } else { CLEAR },
-                if active { CLEAR } else { t.border },
-            )
-            .key(name)
-            .role("button")
-            .label(name)
-            .focusable(true)
-            .hit()
-            .h(28.0)
-            .px(12.0)
-            .center()
-            .radius(8.0)
-            .hover(if active { t.accent_strong } else { t.hover })
-            .cursor(Cursor::Pointer)
-            .on_press(move |s: &mut Launcher, tx: &mut Tx| action(s, tx))
-            .child(text(name).font(sans(12.0, 550.0)).color(if active {
-                t.on_accent
-            } else {
-                t.text
-            })),
+            row()
+                .fill(if active { t.accent } else { CLEAR })
+                .key(name)
+                .role("button")
+                .label(name)
+                .focusable(true)
+                .hit()
+                .h(28.0)
+                .px(12.0)
+                .center()
+                .radius(8.0)
+                .hover(if active { t.accent_strong } else { t.hover })
+                .cursor(Cursor::Pointer)
+                .on_press(move |s: &mut Launcher, tx: &mut Tx| action(s, tx))
+                .child(text(name).font(sans(12.0, 550.0)).color(if active {
+                    t.on_accent
+                } else {
+                    t.text
+                })),
         );
     }
     row()
@@ -1631,7 +1629,6 @@ where
         .center()
         .radius(9.0)
         .fill(if primary { t.accent_fill() } else { t.tile })
-        .border(1.0, if primary { CLEAR } else { t.border })
         .hover(if primary { t.accent_strong } else { t.hover })
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
@@ -1708,14 +1705,12 @@ fn keycap_side_badge(side: &'static str, width: f32, height: f32, font_size: f32
         badge_blur.brightness(0.94)
     };
     let tint = t.text.alpha(if t.dark { 0.06 } else { 0.05 });
-    let rim = t.text.alpha(if t.dark { 0.18 } else { 0.14 });
     let glyph = t.text;
     el().pin(Some(-2.0), None, None, Some(-2.0))
         .size(width, height)
         .radius((height * 0.30).clamp(2.5, 3.5))
         .backdrop_blur(badge_blur)
         .fill(tint)
-        .border(1.0, rim)
         .shape_with(move |[w, h], _scale| {
             let glyph_h = (h * 0.50).clamp(4.0, 6.5);
             let stroke = (font_size * 0.15).clamp(1.0, 1.25);
@@ -1750,12 +1745,12 @@ fn keycap_side_badge(side: &'static str, width: f32, height: f32, font_size: f32
 }
 
 fn field_keycap(label: &str, side: Option<&'static str>, error: bool, t: &Theme) -> El {
-    let mut cap = t
-        .control(
-            row(),
-            t.surface_raised,
-            if error { t.danger } else { t.border_strong },
-        )
+    let mut cap = row()
+        .fill(if error {
+            t.danger.alpha(0.16)
+        } else {
+            t.surface_raised
+        })
         .h(26.0)
         .min_w(38.0)
         .px(8.0)
@@ -1769,8 +1764,8 @@ fn field_keycap(label: &str, side: Option<&'static str>, error: bool, t: &Theme)
 }
 
 fn popover_keycap(label: &str, side: Option<&'static str>, t: &Theme) -> El {
-    let mut cap = t
-        .control(row(), t.surface_raised, t.border_strong)
+    let mut cap = row()
+        .fill(t.surface_raised)
         .h(32.0)
         .min_w(42.0)
         .px(12.0)
@@ -1796,7 +1791,6 @@ fn popover_modifier_keycap(
         .focusable(true)
         .hit()
         .hover(t.hover)
-        .hover_border(t.accent)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, _tx: &mut Tx| {
             s.cycle_hotkey_side(target, family);
@@ -1898,9 +1892,7 @@ fn shortcut_setting_row(s: &Launcher, kind: ShortcutKind, t: &Theme) -> El {
         .center()
         .radius(CONTROL_RADIUS)
         .fill(t.field)
-        .border(1.0, t.border)
         .hover(t.hover)
-        .hover_border(t.border_strong)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, _tx: &mut Tx| s.reset_hotkey(kind))
         .child(icon(Icon::Refresh.rune(), 15.0).color(t.text));
@@ -2075,14 +2067,6 @@ fn hotkey_popover(s: &Launcher, editor: &HotkeyEditor, t: &Theme) -> El {
         .w(HOTKEY_POPOVER_WIDTH)
         .radius(CARD_RADIUS)
         .continuous_corners()
-        .box_shadow(Shadow {
-            x: 0.0,
-            y: 10.0,
-            blur: 30.0,
-            spread: -4.0,
-            color: Color::BLACK.alpha(0.38),
-            inset: false,
-        })
         .on_press(|_: &mut Launcher, _: &mut Tx| {})
         .child(top)
         .child(divider(t,false))

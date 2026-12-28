@@ -1734,7 +1734,7 @@ pub(crate) fn sample_region_luminance(
 /// Picks the floating-pill palette for a sampled video region: dark glass with
 /// light ink over dark video, light glass with dark ink over bright video, or
 /// the active app theme while loading/revealing/erroring. Intermediate mixes
-/// interpolate the full palette (plate, sheen, border, label and keycaps).
+/// interpolate the full palette, including the fill, shadow, label and keycaps.
 fn camera_pill_palette(
     t: &Theme,
     panel_open: bool,
@@ -1999,7 +1999,6 @@ fn keycap(label: &str, palette: crate::views::launcher::FloatingPillPalette) -> 
         .center()
         .radius(6.0)
         .fill(palette.keycap_fill)
-        .border(1.0, palette.keycap_border)
         .child(
             text(label)
                 .font(mono(10.0, 500.0))
@@ -2129,15 +2128,10 @@ fn camera_back_button(t: &Theme, scale: f32) -> El {
     } else {
         rgb(0x454548)
     };
-    let plate = row().fill(fill);
-    let plate = if t.glass {
-        t.glass_finish(plate, 16.0)
-    } else {
-        plate
-            .backdrop_blur(t.glass_blur(16.0))
-            .border(1.0, Color::WHITE.alpha(0.16))
-    };
-    plate
+    row()
+        .fill(fill)
+        .continuous_corners()
+        .backdrop_blur(t.glass_blur(16.0))
         .key("camera-back")
         .role("button")
         .label("Back")
@@ -2245,17 +2239,6 @@ pub(crate) fn camera_surface(s: &Launcher, mode: &CameraUi, t: &Theme, scale: f3
         .h_full()
         .min_h(0.0)
         .fill(stage_fill);
-    if mode.animation == CameraOpenAnimation::Minimal && mode.pixels.is_none() {
-        surface = surface.radial_gradient(
-            [0.46, 0.36],
-            520.0,
-            [
-                (0.0, rgb(0x272728)),
-                (0.52, rgb(0x202021)),
-                (1.0, rgb(0x181819)),
-            ],
-        );
-    }
     if let Some(pixels) = mode.pixels.as_ref() {
         surface = surface.child(
             el().key("camera-frame")
@@ -2462,7 +2445,6 @@ pub(crate) fn camera_open_animation_control(s: &Launcher, t: &Theme, scale: f32)
         } else {
             t.field
         })
-        .border(1.0, t.border)
         .hover(t.hover)
         .cursor(Cursor::Pointer)
         .on_press(|s: &mut Launcher, tx: &mut Tx| s.toggle_camera_animation_menu(tx))
@@ -2567,14 +2549,6 @@ pub(crate) fn camera_open_animation_control(s: &Launcher, t: &Theme, scale: f32)
             .w_full()
             .radius(12.0)
             .continuous_corners()
-            .box_shadow(rune::Shadow {
-                x: 0.0,
-                y: 10.0,
-                blur: 28.0,
-                spread: -4.0,
-                color: Color::BLACK.alpha(0.34),
-                inset: false,
-            })
             .on_press(|_: &mut Launcher, _: &mut Tx| {})
             .child(
                 row()

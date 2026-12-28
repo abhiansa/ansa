@@ -35,7 +35,6 @@ pub(crate) fn keycap(label: &str, t: &Theme) -> El {
         .center()
         .radius(6.0)
         .fill(t.surface_raised)
-        .border(1.0, t.border)
         .child(
             text(label.to_owned())
                 .font(mono(10.0, 500.0))
@@ -47,28 +46,25 @@ pub(crate) fn button<F>(key: impl Into<String>, label: &str, primary: bool, t: &
 where
     F: Fn(&mut Launcher, &mut rune::Tx) + 'static,
 {
-    t.control(
-        row(),
-        if primary { t.accent_fill() } else { t.tile },
-        if primary { CLEAR } else { t.border },
-    )
-    .key(key.into())
-    .role("button")
-    .label(label.to_owned())
-    .focusable(true)
-    .hit()
-    .h(30.0)
-    .px(10.0)
-    .center()
-    .radius(CONTROL_RADIUS)
-    .hover(if primary { t.accent_strong } else { t.hover })
-    .cursor(Cursor::Pointer)
-    .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| f(s, tx))
-    .child(
-        text(label.to_owned())
-            .font(sans(12.0, 600.0))
-            .color(if primary { t.on_accent } else { t.text }),
-    )
+    row()
+        .fill(if primary { t.accent_fill() } else { t.tile })
+        .key(key.into())
+        .role("button")
+        .label(label.to_owned())
+        .focusable(true)
+        .hit()
+        .h(30.0)
+        .px(10.0)
+        .center()
+        .radius(CONTROL_RADIUS)
+        .hover(if primary { t.accent_strong } else { t.hover })
+        .cursor(Cursor::Pointer)
+        .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| f(s, tx))
+        .child(
+            text(label.to_owned())
+                .font(sans(12.0, 600.0))
+                .color(if primary { t.on_accent } else { t.text }),
+        )
 }
 
 fn paragraph_el(inlines: Vec<Inline>, t: &Theme, base_size: f32) -> El {
@@ -505,7 +501,6 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
                 .items_center()
                 .radius(CHIP_RADIUS)
                 .fill(t.tile)
-                .border(1.0, t.border)
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| {
@@ -533,7 +528,6 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
                 .items_center()
                 .radius(CHIP_RADIUS)
                 .fill(t.tile)
-                .border(1.0, t.border)
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| {
@@ -562,14 +556,6 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
                 } else {
                     CLEAR
                 })
-                .border(
-                    1.0,
-                    if s.ai.config.web_search {
-                        t.border_strong
-                    } else {
-                        t.border
-                    },
-                )
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| s.ai_toggle_web_search())
@@ -597,7 +583,6 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
             .center()
             .radius(CHIP_RADIUS)
             .fill(t.tile)
-            .border(1.0, t.border)
             .hover(t.hover)
             .cursor(Cursor::Pointer)
             .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| {
@@ -814,7 +799,6 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
                     } else {
                         t.tile
                     })
-                    .border(1.0, t.border)
                     .hover(t.hover)
                     .cursor(Cursor::Pointer)
                     .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| {
@@ -927,14 +911,6 @@ pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
         .gap(0.0)
         .radius(CARD_RADIUS)
         .continuous_corners()
-        .box_shadow(rune::Shadow {
-            x: 0.0,
-            y: 12.0,
-            blur: 36.0,
-            spread: -6.0,
-            color: Color::BLACK.alpha(0.36),
-            inset: false,
-        })
         .child(
             row()
                 .w_full()
@@ -1039,7 +1015,6 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                 .items_center()
                 .radius(CHIP_RADIUS)
                 .fill(t.tile)
-                .border(1.0, t.border)
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| {
@@ -1068,7 +1043,6 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                 .items_center()
                 .radius(CHIP_RADIUS)
                 .fill(t.tile)
-                .border(1.0, t.border)
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| {
@@ -1151,7 +1125,6 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .key("ai-chat-conversation")
         .grow(1.0)
         .min_w(0.0)
-        .h_full()
         .min_h(0.0)
         .gap(8.0)
         .padding(14.0);
@@ -1400,7 +1373,6 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                     .center()
                     .radius(CHIP_RADIUS)
                     .fill(t.tile)
-                    .border(1.0, t.border)
                     .hover(t.hover)
                     .cursor(Cursor::Pointer)
                     .on_press(move |s: &mut Launcher, _tx: &mut rune::Tx| {

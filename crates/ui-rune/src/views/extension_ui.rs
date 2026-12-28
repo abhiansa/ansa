@@ -368,11 +368,7 @@ pub(crate) fn filter_menu(s: &Launcher, mode: &ExtensionMode, t: &Theme, scale: 
                     ),
             );
     }
-    let menu = if t.glass {
-        t.popup(col(), 16.0)
-    } else {
-        col().fill(t.surface).border(1.0, t.border_strong)
-    };
+    let menu = t.popup(col(), 16.0);
     el().key("extension-filter-backdrop")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .hit()
@@ -385,14 +381,6 @@ pub(crate) fn filter_menu(s: &Launcher, mode: &ExtensionMode, t: &Theme, scale: 
                 .gap(2.0)
                 .radius(CARD_RADIUS)
                 .continuous_corners()
-                .box_shadow(rune::Shadow {
-                    x: 0.0,
-                    y: 10.0,
-                    blur: 28.0,
-                    spread: -4.0,
-                    color: Color::BLACK.alpha(0.38),
-                    inset: false,
-                })
                 .on_press(|_: &mut Launcher, _: &mut Tx| {})
                 .child(items),
         )
