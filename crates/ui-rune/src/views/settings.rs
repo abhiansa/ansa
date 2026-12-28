@@ -112,7 +112,7 @@ pub(super) fn section_title(title: &str, subtitle: &str, t: &Theme) -> El {
         )
 }
 
-fn toggle_row<F>(
+pub(super) fn toggle_row<F>(
     key: impl rune::IntoMemoKey,
     title: &str,
     detail: &str,
@@ -137,29 +137,25 @@ where
         );
     }
     row()
-        .key(key)
-        .role("switch")
-        .label(title.to_owned())
-        .checked(on)
-        .focusable(true)
-        .hit()
         .w_full()
-        .min_h(44.0)
-        .px(10.0)
-        .py(6.0)
         .gap(10.0)
         .items_center()
-        .radius(9.0)
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
-        .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(text_col)
         .child({
             let track = row()
+                .key(key)
+                .role("switch")
+                .label(title.to_owned())
+                .checked(on)
+                .focusable(true)
+                .hit()
+                .cursor(Cursor::Pointer)
+                .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
                 .size(36.0, 20.0)
                 .padding(2.0)
                 .radius(10.0)
                 .fill(if on { t.accent } else { t.surface_raised })
+                .hover(if on { t.accent_strong } else { t.border_strong })
                 .items_center();
             let track = if on {
                 track.justify_end()
@@ -174,32 +170,30 @@ where
         })
 }
 
-fn action_row<F>(key: impl rune::IntoMemoKey, title: &str, value: &str, t: &Theme, f: F) -> El
+pub(super) fn action_row<F>(
+    key: impl rune::IntoMemoKey,
+    title: &str,
+    value: &str,
+    t: &Theme,
+    f: F,
+) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
+    let action = row()
         .key(key)
         .role("button")
         .label(title.to_owned())
         .focusable(true)
         .hit()
-        .w_full()
-        .min_h(44.0)
-        .px(10.0)
-        .py(6.0)
-        .gap(10.0)
+        .h(28.0)
+        .pl(8.0)
+        .gap(8.0)
         .items_center()
-        .radius(9.0)
+        .radius(6.0)
         .hover(t.hover)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
-        .child(
-            text(title.to_owned())
-                .font(sans(13.0, 500.0).lh(18.0))
-                .color(t.text)
-                .grow(1.0),
-        )
         .child(
             text(value.to_owned())
                 .font(mono(11.0, 500.0).lh(18.0))
@@ -207,7 +201,20 @@ where
                 .truncate()
                 .max_w(260.0),
         )
-        .child(icon(Icon::Right.rune(), 14.0).color(t.faint))
+        .child(icon(Icon::Right.rune(), 14.0).color(t.faint));
+    row()
+        .w_full()
+        .gap(10.0)
+        .items_center()
+        .child(
+            text(title.to_owned())
+                .font(sans(13.0, 500.0).lh(18.0))
+                .color(t.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .wrap(),
+        )
+        .child(action)
 }
 
 type SegmentOption = (&'static str, bool, fn(&mut Launcher, &mut Tx));
@@ -242,9 +249,6 @@ fn segmented(label: &str, detail: &str, options: [SegmentOption; 2], t: &Theme) 
     }
     row()
         .w_full()
-        .min_h(44.0)
-        .px(10.0)
-        .py(6.0)
         .gap(10.0)
         .items_center()
         .child(
@@ -1289,7 +1293,7 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
                     },
                 ));
             }
-            cards.push(row().w_full().gap(8.0).child(action_button_local(
+            cards.push(row().w_full().justify_end().child(action_button_local(
                 "clip-clear-settings",
                 "Clear History",
                 false,
@@ -1594,8 +1598,6 @@ fn preference_on(control: PreferenceControl, prefs: &LauncherPreferences) -> boo
 fn status_line(label: &'static str, value: &str, t: &Theme) -> El {
     row()
         .w_full()
-        .min_h(36.0)
-        .px(10.0)
         .gap(10.0)
         .items_center()
         .child(
@@ -1608,6 +1610,7 @@ fn status_line(label: &'static str, value: &str, t: &Theme) -> El {
             text(value.to_owned())
                 .font(mono(11.0, 450.0).lh(18.0))
                 .color(t.text)
+                .align(Align::End)
                 .truncate()
                 .grow(1.0),
         )
@@ -1938,9 +1941,6 @@ fn shortcut_setting_row(s: &Launcher, kind: ShortcutKind, t: &Theme) -> El {
     row()
         .key(format!("settings-shortcut-row-{slug}"))
         .w_full()
-        .min_h(44.0)
-        .px(10.0)
-        .py(6.0)
         .gap(10.0)
         .items_center()
         .child(

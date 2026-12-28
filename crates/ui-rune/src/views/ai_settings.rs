@@ -4,41 +4,24 @@ use ansa_ai::config::{
     BuiltinAction, McpAuthConfig, McpTransport, McpTrust, ProviderKind, QuickActionOutput,
     TranslateEngine,
 };
-use rune::{Cursor, El, col, el, icon, row, text, text_input};
+use rune::{El, col, row, text, text_input};
 
 use crate::Launcher;
 use crate::ai;
-use crate::icons::Icon;
 use crate::platform_ui;
 use crate::theme::{CONTROL_RADIUS, Theme};
 use crate::views::ai::{button, mono, sans};
 
-fn card(children: Vec<El>, t: &Theme) -> El {
-    let mut c = col()
-        .w_full()
-        .padding(14.0)
-        .gap(8.0)
-        .radius(crate::theme::CARD_RADIUS)
-        .continuous_corners()
-        .fill(t.surface)
-        .border(1.0, t.border);
-    for child in children {
-        c = c.child(child);
-    }
-    c
-}
+use super::settings::{card, note, section_title};
 
-fn section_title(title: &str, subtitle: &str, t: &Theme) -> El {
-    col()
+fn button_row<F>(key: impl Into<String>, label: &str, primary: bool, t: &Theme, f: F) -> El
+where
+    F: Fn(&mut Launcher, &mut rune::Tx) + 'static,
+{
+    row()
         .w_full()
-        .gap(2.0)
-        .child(text(title.to_owned()).font(sans(20.0, 650.0)).color(t.text))
-        .child(
-            text(subtitle.to_owned())
-                .font(sans(12.5, 450.0))
-                .color(t.muted_text)
-                .wrap(),
-        )
+        .justify_end()
+        .child(button(key, label, primary, t, f))
 }
 
 fn toggle_row<F>(
@@ -52,57 +35,7 @@ fn toggle_row<F>(
 where
     F: Fn(&mut Launcher, &mut rune::Tx) + 'static,
 {
-    let title = title.into();
-    let detail = detail.into();
-    let mut text_col = col().grow(1.0).min_w(0.0).gap(1.0).justify_center().child(
-        text(title.clone())
-            .font(sans(13.0, 500.0).lh(18.0))
-            .color(t.text),
-    );
-    if !detail.is_empty() {
-        text_col = text_col.child(
-            text(detail.clone())
-                .font(sans(11.0, 450.0).lh(16.0))
-                .color(t.muted_text)
-                .wrap(),
-        );
-    }
-    row()
-        .key(key.into())
-        .role("switch")
-        .label(title)
-        .checked(on)
-        .focusable(true)
-        .hit()
-        .w_full()
-        .min_h(44.0)
-        .px(10.0)
-        .py(6.0)
-        .gap(10.0)
-        .items_center()
-        .radius(9.0)
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
-        .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| f(s, tx))
-        .child(text_col)
-        .child({
-            let track = row()
-                .size(36.0, 20.0)
-                .padding(2.0)
-                .radius(10.0)
-                .fill(if on { t.accent } else { t.surface_raised })
-                .items_center();
-            let track = if on {
-                track.justify_end()
-            } else {
-                track.justify_start()
-            };
-            track.child(el().size(16.0, 16.0).radius(8.0).fill(if on {
-                t.on_accent
-            } else {
-                t.muted_text
-            }))
-        })
+    super::settings::toggle_row(key.into(), &title.into(), &detail.into(), on, t, f)
 }
 
 fn action_row<F>(
@@ -115,45 +48,12 @@ fn action_row<F>(
 where
     F: Fn(&mut Launcher, &mut rune::Tx) + 'static,
 {
-    let title = title.into();
-    let value = value.into();
-    row()
-        .key(key.into())
-        .role("button")
-        .label(title.clone())
-        .focusable(true)
-        .hit()
-        .w_full()
-        .min_h(40.0)
-        .px(10.0)
-        .py(5.0)
-        .gap(10.0)
-        .items_center()
-        .radius(9.0)
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
-        .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| f(s, tx))
-        .child(
-            text(title)
-                .font(sans(13.0, 500.0).lh(18.0))
-                .color(t.text)
-                .grow(1.0),
-        )
-        .child(
-            text(value)
-                .font(mono(11.0, 500.0).lh(18.0))
-                .color(t.muted_text)
-                .truncate()
-                .max_w(280.0),
-        )
-        .child(icon(Icon::Right.rune(), 14.0).color(t.faint))
+    super::settings::action_row(key.into(), &title.into(), &value.into(), t, f)
 }
 
 fn status_line(label: impl Into<String>, value: impl Into<String>, t: &Theme) -> El {
     row()
         .w_full()
-        .min_h(32.0)
-        .px(10.0)
         .gap(10.0)
         .items_center()
         .child(
@@ -166,6 +66,7 @@ fn status_line(label: impl Into<String>, value: impl Into<String>, t: &Theme) ->
             text(value.into())
                 .font(mono(11.0, 450.0))
                 .color(t.text)
+                .align(rune::Align::End)
                 .truncate()
                 .grow(1.0),
         )
@@ -234,7 +135,7 @@ fn key_status_label(s: &Launcher, provider: &ansa_ai::ProviderConfig) -> &'stati
 
 pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
     let config = &s.ai.config;
-    let mut pane = col().w_full().gap(12.0);
+    let mut pane = col().w_full();
 
     let mut master = vec![toggle_row(
         "ai-enable",
@@ -524,7 +425,7 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
             t,
         ),
     ];
-    history_card.push(button(
+    history_card.push(button_row(
         "ai-clear-history",
         "Clear chat history",
         false,
@@ -689,7 +590,7 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
                 false,
                 t,
             )));
-            rows.push(button(
+            rows.push(button_row(
                 format!("ai-save-cli-{}", provider.id),
                 "Save CLI settings",
                 false,
@@ -760,10 +661,7 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
                 ));
             }
             rows.push(
-                text("Each reply runs with your environment plus configured env vars; chat/session files created per reply are removed afterwards.")
-                    .font(mono(10.0, 450.0))
-                    .color(t.faint)
-                    .wrap(),
+                note("CLI environment", "Each reply uses your environment and any variables you configure here. Ansa removes the chat and session files it creates after each reply.", t),
             );
         } else {
             let key_label = key_status_label(s, provider);
@@ -906,18 +804,14 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
                 ));
             }
             if provider.allow_missing_key && provider.is_loopback() {
-                rows.push(
-                    text("On-device / local endpoint: no API key required (Ollama or any localhost OpenAI-compatible server).")
-                        .font(mono(10.0, 450.0))
-                        .color(t.faint)
-                        .wrap(),
-                );
+                rows.push(note(
+                    "Local endpoints",
+                    "Ollama and OpenAI-compatible servers on localhost don’t require an API key.",
+                    t,
+                ));
             } else {
                 rows.push(
-                    text("Keys stay in the OS vault and never enter preferences, logs or backups. Changing the base URL invalidates the stored key until re-entered.")
-                        .font(mono(10.0, 450.0))
-                        .color(t.faint)
-                        .wrap(),
+                    note("API key storage", "Keys stay in the OS vault and never enter preferences, logs or backups. If you change the base URL, enter the key again.", t),
                 );
             }
         }
@@ -1069,7 +963,7 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
                         ));
                     }
                 }
-                server_rows.push(button(
+                server_rows.push(button_row(
                     format!("mcp-save-{}", server.id),
                     "Save server",
                     false,
@@ -1116,7 +1010,7 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
                             format!("OAuth · loopback callback 127.0.0.1:{redirect_port}"),
                             t,
                         ));
-                        server_rows.push(button(
+                        server_rows.push(button_row(
                             format!("mcp-oauth-{}", server.id),
                             if s.ai.oauth_pending.as_deref() == Some(server.id.as_str()) {
                                 "Waiting for browser…"
@@ -1282,9 +1176,13 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
                 t,
             ));
         }
-        add.push(button("mcp-add", "Add MCP server", true, t, |s, _tx| {
-            s.ai_add_mcp_server()
-        }));
+        add.push(button_row(
+            "mcp-add",
+            "Add MCP server",
+            true,
+            t,
+            |s, _tx| s.ai_add_mcp_server(),
+        ));
         mcp_cards.push(card(add, t));
         for card_el in mcp_cards {
             pane = pane.child(card_el);
@@ -1295,7 +1193,7 @@ pub(crate) fn ai_settings_view(s: &Launcher, t: &Theme) -> El {
 
 pub(crate) fn quick_actions_settings_view(s: &Launcher, t: &Theme) -> El {
     let qa = &s.ai.config.quick_actions;
-    let mut pane = col().w_full().gap(12.0);
+    let mut pane = col().w_full();
     pane = pane.child(section_title(
         "Quick Actions",
         "Transform the current selection with global shortcuts or launcher commands. Off by default; settings are stored sealed and excluded from backups.",
@@ -1341,10 +1239,7 @@ pub(crate) fn quick_actions_settings_view(s: &Launcher, t: &Theme) -> El {
                         s.ai.settings_notice = Some("Translate target saved".to_owned());
                     }
                 })),
-            text("Selection capture: Windows uses UI Automation with a Ctrl+C clipboard fallback; macOS uses Accessibility AXUIElement with a Cmd+C fallback; Linux uses the X11 PRIMARY selection with a clipboard fallback (Wayland is not supported for background capture). Translate uses the selected model or a local Ollama endpoint; no separate offline OS translation pack is assumed.")
-                .font(mono(10.0, 450.0))
-                .color(t.faint)
-                .wrap(),
+            note("Selection capture", "Windows uses UI Automation with a Ctrl+C clipboard fallback; macOS uses Accessibility AXUIElement with a Cmd+C fallback; Linux uses the X11 PRIMARY selection with a clipboard fallback (Wayland is not supported for background capture). Translate uses the selected model or a local Ollama endpoint; no separate offline OS translation pack is assumed.", t),
         ],
         t,
     ));
@@ -1538,10 +1433,11 @@ pub(crate) fn quick_actions_settings_view(s: &Launcher, t: &Theme) -> El {
                 s.ai_add_custom_action();
             },
         )),
-        text("Custom actions run in Preview mode (Copy / Replace from the panel).")
-            .font(mono(10.0, 450.0))
-            .color(t.faint)
-            .wrap(),
+        note(
+            "Preview mode",
+            "Custom actions open a preview where you can copy the result or replace the selection.",
+            t,
+        ),
     ];
     pane = pane.child(card(add, t));
     pane
