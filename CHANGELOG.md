@@ -13,6 +13,7 @@ semver core (`scripts/release/version.py --check` enforces the pair).
 
 ### Changed
 
+- Launcher search results now use the full width of the window.
 - **Keyline Icons.** Ansa now uses Keyline Icons throughout its interface, including a filled puzzle piece over a circular backdrop blur for extensions and an aperture for Open Camera.
 - **Colored command icons.** Search results and command settings render filled Keyline glyphs on Tailwind-colored tiles (a 400-to-500 gradient in both light and dark mode) with per-command hues such as red for Open Camera, pink for Confetti, blue for Clipboard, orange for Settings and emerald for Scripts. Open Camera uses Keyline's two-tone aperture glyph, and tiles use smooth continuous corners. Native application logos render at full size without a background tile. Inline interface icons such as the search bar and settings tabs remain neutral stroke glyphs.
 

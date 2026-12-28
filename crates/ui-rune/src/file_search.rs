@@ -477,6 +477,21 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(15));
         }
+        let elements = runtime.elements();
+        let width = |key: &str| {
+            elements
+                .iter()
+                .find(|el| el.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"))
+                .rect[2]
+        };
+        assert!((width("list") - width("body-slot")).abs() < 1.0);
+        assert!(
+            elements
+                .iter()
+                .all(|el| el.key.as_deref() != Some("preview-pane"))
+        );
+
         handle.update(|s, tx| {
             let rows = s.engine.results();
             let (last, commands) = rows.split_last().unwrap();

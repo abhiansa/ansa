@@ -2,7 +2,7 @@
 //! surfaces, forms, overlays and the first-run setup card.
 
 use ansa_core::action_panel::PanelTarget;
-use ansa_domain::{Command, CommandKind};
+use ansa_domain::Command;
 use rune::{
     BackdropBlur, Color, Cursor, Cx, El, MaterialParams, ScrollSpec, SurfaceFit, SystemMaterial,
     TextStyle, Tx, col, el, icon, row, spacer, text, text_input,
@@ -1273,7 +1273,6 @@ fn command_row(
 }
 
 fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
-    let cols = col().w_full().h_full().min_h(0.0);
     let results = s.engine.results();
     let selected_index = s.engine.selected_index();
     let mut rows = Vec::new();
@@ -1373,137 +1372,7 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                 ),
         );
     }
-    let preview = match s.engine.selected() {
-        Some(command) => command_preview(s, command, t, scale),
-        None => empty_state("No results", "Nothing matches that query yet.", t),
-    };
-    cols.child(split_layout(list_shell(rows), preview, t))
-}
-
-fn command_preview(s: &Launcher, command: &Command, t: &Theme, scale: f32) -> El {
-    let presentation = crate::result_presentation::command(command);
-    let category = if s
-        .indexed_file(&command.id)
-        .is_some_and(|hit| hit.kind == ansa_file_search::FileKind::Directory)
-    {
-        "folder".to_owned()
-    } else {
-        presentation.category.to_lowercase()
-    };
-    let mut pane = col()
-        .key("preview")
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .padding(18.0)
-        .pb(FLOATING_FOOTER_CLEARANCE)
-        .gap(12.0)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        });
-    pane = pane.child(
-        row()
-            .w_full()
-            .gap(12.0)
-            .items_center()
-            .child(command_artwork(s, command, 44.0, *t, false, scale))
-            .child(
-                col()
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .gap(2.0)
-                    .child(
-                        text(command.title.clone())
-                            .font(sans(18.0, 600.0))
-                            .color(t.text)
-                            .truncate(),
-                    )
-                    .child(
-                        row()
-                            .gap(6.0)
-                            .child(text(category).font(mono(11.0, 500.0)).color(t.muted_text))
-                            .child(text("·").color(t.faint))
-                            .child(
-                                text(presentation.primary.unwrap_or("Open").to_ascii_lowercase())
-                                    .font(mono(11.0, 500.0))
-                                    .color(t.muted_text),
-                            ),
-                    ),
-            ),
-    );
-    if let Some(subtitle) = command
-        .subtitle
-        .as_ref()
-        .filter(|value| !value.trim().is_empty())
-    {
-        pane = pane.child(
-            text(subtitle.clone())
-                .font(sans(13.0, 450.0))
-                .color(t.muted_text)
-                .wrap(),
-        );
-    }
-    match &command.kind {
-        CommandKind::Application { path } => {
-            pane = pane.child(info_row("Path", path, t));
-        }
-        CommandKind::Quicklink { url } => {
-            pane = pane.child(info_row("Target", url, t));
-        }
-        CommandKind::Builtin(ansa_domain::BuiltinCommand::About) => {
-            pane = pane.child(
-                text("Local-first keyboard launcher · Apache-2.0")
-                    .font(sans(12.0, 450.0))
-                    .color(t.muted_text),
-            );
-        }
-        CommandKind::Builtin(ansa_domain::BuiltinCommand::Confetti) => {
-            pane = pane.child(
-                text("Dismisses the launcher and plays a brief burst of confetti across your screen.")
-                    .font(sans(12.0, 450.0))
-                    .color(t.muted_text)
-                    .wrap(),
-            );
-        }
-        _ => {}
-    }
-    if !command.keywords.is_empty() {
-        let mut chips = row().w_full().gap(6.0).flex_wrap();
-        for keyword in &command.keywords {
-            chips = chips.child(
-                row()
-                    .h(22.0)
-                    .px(8.0)
-                    .center()
-                    .radius(7.0)
-                    .fill(t.tile)
-                    .border(1.0, t.border)
-                    .child(
-                        text(keyword.clone())
-                            .font(mono(10.5, 500.0))
-                            .color(t.muted_text),
-                    ),
-            );
-        }
-        pane = pane.child(chips);
-    }
-    let _ = s;
-    pane
-}
-
-fn info_row(label: &'static str, value: &str, t: &Theme) -> El {
-    row()
-        .w_full()
-        .gap(10.0)
-        .items_center()
-        .child(text(label).font(mono(10.5, 500.0)).color(t.faint).w(72.0))
-        .child(
-            text(value.to_owned())
-                .font(mono(11.5, 450.0))
-                .color(t.muted_text)
-                .truncate()
-                .grow(1.0),
-        )
+    list_shell(rows)
 }
 
 fn calculator_view(
