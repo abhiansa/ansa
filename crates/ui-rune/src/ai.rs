@@ -114,9 +114,48 @@ pub(crate) struct QuickMenuRow {
     pub(crate) selected: bool,
 }
 
+const AI_FRAME_CLOSE: Duration = Duration::from_millis(240);
+const AI_MIN_THINKING: Duration = Duration::from_millis(320);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LauncherAiMode {
+    #[default]
+    Inactive,
+    Prompt(Instant),
+    Thinking(Instant),
+    Closing(Instant),
+    Chat,
+}
+
+impl LauncherAiMode {
+    pub(crate) fn shows_frame(self) -> bool {
+        matches!(self, Self::Prompt(_) | Self::Thinking(_) | Self::Closing(_))
+    }
+
+    pub(crate) fn waiting(self) -> bool {
+        matches!(self, Self::Thinking(_) | Self::Closing(_))
+    }
+
+    pub(crate) fn frame_reveal(self, now: Instant) -> f32 {
+        let progress = |start| {
+            (now.saturating_duration_since(start).as_secs_f32() / AI_FRAME_CLOSE.as_secs_f32())
+                .min(1.0)
+        };
+        match self {
+            Self::Prompt(start) => 1.0 - (1.0 - progress(start)).powi(3),
+            Self::Closing(start) => 1.0 - progress(start).powi(2),
+            _ => 1.0,
+        }
+    }
+}
+
 /// State of the palette Quick AI surface.
 pub(crate) struct QuickAiState {
     pub(crate) open: bool,
+    pub(crate) launcher_mode: LauncherAiMode,
+    pub(crate) avatars: crate::views::ai::ChatAvatars,
+    pub(crate) preview_avatars: crate::views::ai::ChatAvatars,
+    pub(crate) frame_started_at: Instant,
     pub(crate) chat: Chat,
     pub(crate) stream: ConvoStream,
     pub(crate) error: Option<String>,
@@ -136,6 +175,10 @@ impl Default for QuickAiState {
     fn default() -> Self {
         Self {
             open: false,
+            launcher_mode: LauncherAiMode::Inactive,
+            avatars: Default::default(),
+            preview_avatars: Default::default(),
+            frame_started_at: Instant::now(),
             chat: Chat::new("draft", now_ms()),
             stream: ConvoStream::default(),
             error: None,
@@ -150,6 +193,13 @@ impl Default for QuickAiState {
             models_loaded: false,
             last_assistant_id: None,
         }
+    }
+}
+
+impl QuickAiState {
+    pub(crate) fn has_expanded_menu(&self) -> bool {
+        self.menu.is_some()
+            && !(self.launcher_mode.shows_frame() && self.menu == Some(QuickMenu::Plus))
     }
 }
 
@@ -394,7 +444,9 @@ impl Launcher {
                 self.ai.chat.stream.cancel();
             }
             self.ai.quick.open = false;
+            self.ai.quick.launcher_mode = LauncherAiMode::Inactive;
             self.ai.quick.menu = None;
+            self.sync_window_height_requested();
         }
     }
 
@@ -814,6 +866,24 @@ impl Launcher {
     // --- Quick AI (palette) -------------------------------------------------
 
     pub(crate) fn open_quick_ai(&mut self, initial: &str, tx: &mut Tx) {
+        self.show_quick_ai(initial, LauncherAiMode::Inactive, tx);
+    }
+
+    pub(crate) fn open_launcher_ai(&mut self, tx: &mut Tx) {
+        if !self.ai.config.enabled {
+            return;
+        }
+        self.ai_new_quick_chat();
+        if self.ai_uses_expanded_window() {
+            self.ai.quick.preview_avatars.shuffle();
+        }
+        let now = Instant::now();
+        self.ai.quick.frame_started_at = now;
+        self.show_quick_ai("", LauncherAiMode::Prompt(now), tx);
+        tx.wake_after(Duration::ZERO);
+    }
+
+    fn show_quick_ai(&mut self, initial: &str, mode: LauncherAiMode, tx: &mut Tx) {
         if !self.ai.config.enabled {
             self.ai.notice = Some("Enable AI in Settings → AI first".to_owned());
             return;
@@ -827,6 +897,7 @@ impl Launcher {
         self.setup = None;
         self.detail = None;
         self.ai.quick.open = true;
+        self.ai.quick.launcher_mode = mode;
         self.ai.quick.error = None;
         self.ai.quick.menu = None;
         self.ai.quick.models_loaded = false;
@@ -844,9 +915,16 @@ impl Launcher {
     }
 
     pub(crate) fn close_quick_ai(&mut self, tx: &mut Tx) {
+        self.reset_quick_ai();
+        tx.focus("search", false);
+        self.sync_window_height(tx);
+    }
+
+    pub(crate) fn reset_quick_ai(&mut self) {
         self.ai_finalize_quick();
         self.ai.quick.stream.cancel();
         self.ai.quick.open = false;
+        self.ai.quick.launcher_mode = LauncherAiMode::Inactive;
         self.ai.quick.menu = None;
         self.ai.quick.attachments.clear();
         self.ai.quick.error = None;
@@ -854,8 +932,6 @@ impl Launcher {
         self.query = TextEdit::new("");
         self.query.focused = true;
         self.engine.set_query("");
-        tx.focus("search", false);
-        self.sync_window_height(tx);
     }
 
     fn ai_finalize_quick(&mut self) {
@@ -908,11 +984,10 @@ impl Launcher {
 
     /// Send the current palette query (or attachments) as a quick AI message.
     pub(crate) fn ai_send_quick(&mut self, tx: &mut Tx) {
-        let _ = tx;
         if !self.ai.config.enabled {
             return;
         }
-        if self.ai.quick.stream.streaming {
+        if self.ai.quick.stream.streaming || self.ai.quick.launcher_mode.waiting() {
             self.ai.quick.notice = Some("Stop or wait for the current reply first".to_owned());
             return;
         }
@@ -920,6 +995,7 @@ impl Launcher {
         if text.is_empty() && self.ai.quick.attachments.is_empty() {
             return;
         }
+        let framed = self.ai.quick.launcher_mode.shows_frame();
         let chat = &self.ai.quick.chat;
         let Some((provider, model, _model_ref)) = self.ai_resolve_chat_model(chat) else {
             self.ai.quick.error = Some(
@@ -941,6 +1017,10 @@ impl Launcher {
         if self.ai.quick.chat.id == "draft" || self.ai.quick.chat.id.is_empty() {
             self.ai.quick.chat = Chat::new(new_chat_id(), now_ms());
         }
+        if framed && self.ai.quick.error.is_some() {
+            // A retry replaces the failed turn, rather than submitting it as history.
+            self.ai.quick.chat = Chat::new(new_chat_id(), now_ms());
+        }
         let now = now_ms();
         let mut user = Message::user(
             format!("u{}", self.ai.quick.chat.messages.len()),
@@ -952,9 +1032,11 @@ impl Launcher {
         self.ai.quick.chat.model = Some(ModelRef::new(&provider.id, &model.id));
         self.ai.quick.chat.updated_at = now;
         self.ai.quick.chat.refresh_title();
-        self.query = TextEdit::new("");
-        self.query.focused = true;
-        self.ai.quick.attachments.clear();
+        if !framed {
+            self.query = TextEdit::new("");
+            self.query.focused = true;
+            self.ai.quick.attachments.clear();
+        }
         self.ai.quick.error = None;
         self.ai.quick.notice = None;
         self.ai.quick.suggestions.clear();
@@ -965,6 +1047,11 @@ impl Launcher {
             self.ai.quick.reasoning
         };
         self.ai_start_completion(provider, model, prepared, reasoning, true);
+        if framed && self.ai.quick.stream.streaming {
+            self.ai.quick.launcher_mode = LauncherAiMode::Thinking(Instant::now());
+            self.sync_window_height(tx);
+            tx.wake_after(Duration::ZERO);
+        }
     }
 
     fn ai_start_completion(
@@ -1117,6 +1204,9 @@ impl Launcher {
         }
         let Some(selected_id) = self.ai.chat.selected.clone() else {
             let chat = Chat::new(new_chat_id(), now_ms());
+            if self.ai.quick.launcher_mode == LauncherAiMode::Chat {
+                self.ai.quick.avatars.shuffle();
+            }
             self.ai.chat.selected = Some(chat.id.clone());
             self.ai.chat.chats.push(chat);
             return self.ai_chat_send_with_model(provider, model, prepared, reasoning);
@@ -1253,7 +1343,12 @@ impl Launcher {
             return;
         };
         let caps = provider.capabilities_for(&model);
-        let prepared = match attachments::prepare_attachments(&caps, Vec::new()) {
+        let inputs = if self.ai.quick.launcher_mode == LauncherAiMode::Chat {
+            self.ai.quick.attachments.clone()
+        } else {
+            Vec::new()
+        };
+        let prepared = match attachments::prepare_attachments(&caps, inputs) {
             Ok(prepared) => prepared,
             Err(error) => {
                 self.ai.chat.error = Some(error.to_string());
@@ -1266,6 +1361,10 @@ impl Launcher {
             self.ai.chat.reasoning
         };
         self.ai_chat_send_with_model(provider, model, prepared, reasoning);
+        if self.ai.quick.launcher_mode == LauncherAiMode::Chat && self.ai.chat.stream.streaming {
+            self.ai.quick.attachments.clear();
+            self.ai.quick.error = None;
+        }
     }
 
     pub(crate) fn ai_continue_quick(&mut self) {
@@ -1443,7 +1542,14 @@ impl Launcher {
 
     pub(crate) fn ai_attach_inputs(&mut self, inputs: Vec<AttachmentInput>, quick: bool) {
         if quick {
-            if let Some((provider, model, _)) = self.ai_resolve_chat_model(&self.ai.quick.chat) {
+            let chat = if self.ai.quick.launcher_mode == LauncherAiMode::Chat {
+                self.ai_chat_selected()
+            } else {
+                Some(&self.ai.quick.chat)
+            };
+            if let Some((provider, model, _)) =
+                chat.and_then(|chat| self.ai_resolve_chat_model(chat))
+            {
                 let caps = provider.capabilities_for(&model);
                 if let Err(error) = attachments::check_capabilities(&caps, &inputs) {
                     self.ai.quick.error = Some(error.to_string());
@@ -1538,11 +1644,7 @@ impl Launcher {
 
     // --- AI Chat window -----------------------------------------------------
 
-    pub(crate) fn open_ai_chat(&mut self, tx: &mut Tx) {
-        if !self.ai.config.enabled {
-            self.ai.notice = Some("Enable AI in Settings → AI first".to_owned());
-            return;
-        }
+    fn load_ai_chats(&mut self) {
         if let Some(store) = self.ai.store.as_ref() {
             match store.list_chats(&self.ai.config) {
                 Ok(chats) => {
@@ -1554,6 +1656,15 @@ impl Launcher {
             }
         }
         self.ai.chat.loaded = true;
+    }
+
+    pub(crate) fn open_ai_chat(&mut self, tx: &mut Tx) {
+        if !self.ai.config.enabled {
+            self.ai.notice = Some("Enable AI in Settings → AI first".to_owned());
+            return;
+        }
+        self.load_ai_chats();
+        self.ai.quick.launcher_mode = LauncherAiMode::Inactive;
         let reopen = self.ai.config.reopen_recent;
         let now = now_ms();
         let recent = chat_to_reopen(
@@ -1585,6 +1696,82 @@ impl Launcher {
         }
         self.dismiss(false);
         let _ = tx;
+    }
+
+    fn show_launcher_ai_chat(&mut self, tx: &mut Tx) {
+        if !self.ai.chat.loaded {
+            self.load_ai_chats();
+        }
+        let chat = std::mem::replace(&mut self.ai.quick.chat, Chat::new("draft", now_ms()));
+        let id = chat.id.clone();
+        if self.ai.chat.stream.streaming {
+            self.ai_chat_stop_stream(true);
+        }
+        if let Some(existing) = self.ai.chat.chats.iter_mut().find(|item| item.id == id) {
+            *existing = chat;
+        } else {
+            self.ai.chat.chats.insert(0, chat);
+        }
+        self.ai_open_chat(&id);
+        self.ai.chat.stream = std::mem::take(&mut self.ai.quick.stream);
+        self.ai.chat.error = self.ai.quick.error.take();
+        self.ai.chat.notice = self.ai.quick.notice.take();
+        self.ai.chat.reasoning = self.ai.quick.reasoning;
+        self.ai.chat.suggestions = std::mem::take(&mut self.ai.quick.suggestions);
+        self.ai.quick.open = false;
+        self.ai.quick.launcher_mode = LauncherAiMode::Chat;
+        self.ai.quick.avatars.shuffle();
+        self.ai.quick.attachments.clear();
+        self.ai.quick.menu = None;
+        self.query = TextEdit::new("");
+        self.ai.chat.draft.focused = true;
+        self.sync_window_height(tx);
+        tx.animated();
+        tx.focus("search", false);
+    }
+
+    pub(crate) fn close_launcher_ai_chat(&mut self, tx: &mut Tx) {
+        self.reset_launcher_ai_chat();
+        self.sync_window_height(tx);
+        tx.focus("search", false);
+    }
+
+    pub(crate) fn reset_launcher_ai_chat(&mut self) {
+        if self.ai.chat.stream.streaming {
+            self.ai_chat_stop_stream(true);
+        }
+        self.ai.quick.launcher_mode = LauncherAiMode::Inactive;
+        self.ai.quick.attachments.clear();
+        self.ai.quick.menu = None;
+        self.ai.quick.error = None;
+        self.ai.chat.menu = None;
+        self.ai.chat.rename = None;
+        self.query = TextEdit::new("");
+        self.query.focused = true;
+    }
+
+    pub(crate) fn poll_launcher_ai(&mut self, tx: &mut Tx) -> bool {
+        if !self.visible || !self.ai.quick.launcher_mode.shows_frame() {
+            return false;
+        }
+        let now = Instant::now();
+        match self.ai.quick.launcher_mode {
+            LauncherAiMode::Closing(start) if now >= start + AI_FRAME_CLOSE => {
+                self.show_launcher_ai_chat(tx);
+            }
+            LauncherAiMode::Thinking(_) if !self.ai.quick.stream.streaming => {
+                if self.ai.quick.error.is_none() && self.ai.quick.notice.is_none() {
+                    self.ai.quick.error = Some("AI stopped before returning an answer.".to_owned());
+                }
+                self.ai.quick.launcher_mode =
+                    LauncherAiMode::Prompt(self.ai.quick.frame_started_at);
+            }
+            LauncherAiMode::Thinking(start) if now >= start + AI_MIN_THINKING => {
+                self.ai.quick.launcher_mode = LauncherAiMode::Closing(start + AI_MIN_THINKING);
+            }
+            _ => self.sync_window_height(tx),
+        }
+        true
     }
 
     pub(crate) fn ai_chat_selected(&self) -> Option<&Chat> {
@@ -3770,6 +3957,10 @@ fn apply_worker_event(s: &mut Launcher, event: WorkerEvent, quick: bool) {
                 if let Some(store) = s.ai.store.as_ref() {
                     let _ = store.save_chat(&s.ai.config, &chat);
                 }
+                if let LauncherAiMode::Thinking(start) = s.ai.quick.launcher_mode {
+                    s.ai.quick.launcher_mode =
+                        LauncherAiMode::Closing(Instant::now().max(start + AI_MIN_THINKING));
+                }
             } else {
                 if let Some(chat) = s.ai_chat_selected_mut() {
                     if let Some(last) = chat.messages.last_mut() {
@@ -4241,8 +4432,7 @@ pub(crate) fn activate_quick_menu(s: &mut Launcher, tx: &mut Tx) {
                     s.ai.quick.attachments.clear();
                 }
                 "Chat History" => {
-                    s.ai.quick.menu = None;
-                    s.ai.quick.open = false;
+                    s.close_quick_ai(tx);
                     s.open_ai_chat(tx);
                     return;
                 }
@@ -4330,13 +4520,16 @@ pub(crate) fn activate_quick_menu(s: &mut Launcher, tx: &mut Tx) {
 }
 
 pub(crate) fn attach_files_dialog(s: &mut Launcher, tx: &mut Tx) {
-    let _ = s;
+    let mode = s.ai.quick.launcher_mode;
     let options = rune::FileDialogOptions {
         title: "Attach files".to_owned(),
         ..Default::default()
     };
-    tx.open_files(options, |s: &mut Launcher, result, _tx| {
-        if let Ok(Some(paths)) = result {
+    tx.open_files(options, move |s: &mut Launcher, result, _tx| {
+        if mode == s.ai.quick.launcher_mode
+            && (s.ai.quick.open || mode == LauncherAiMode::Chat)
+            && let Ok(Some(paths)) = result
+        {
             s.ai_attach_paths(&paths);
         }
     });
@@ -4347,11 +4540,21 @@ pub(crate) fn quick_ai_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -
     if !s.ai.quick.open {
         return false;
     }
+    if s.ai.quick.launcher_mode.waiting() {
+        if ev.key == rune::Key::Escape {
+            s.close_quick_ai(tx);
+        }
+        return true;
+    }
     let ctrl = ev.mods.ctrl || ev.mods.cmd;
     if let Some(menu) = s.ai.quick.menu {
         match &ev.key {
             rune::Key::Escape => {
                 s.ai.quick.menu = None;
+                if s.ai.quick.launcher_mode.shows_frame() {
+                    s.query.focused = true;
+                    tx.focus("search", false);
+                }
                 return true;
             }
             rune::Key::Down | rune::Key::Tab if !ev.mods.shift => {
@@ -4399,7 +4602,7 @@ pub(crate) fn quick_ai_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -
                 return true;
             }
             if lower == 'h' && ev.mods.shift {
-                s.ai.quick.open = false;
+                s.close_quick_ai(tx);
                 s.open_ai_chat(tx);
                 return true;
             }
@@ -4435,7 +4638,7 @@ pub(crate) fn quick_ai_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -
                 s.ai.quick.suggestion_index = (s.ai.quick.suggestion_index + 1) % len;
                 return true;
             }
-            false
+            s.ai.quick.launcher_mode.shows_frame()
         }
         rune::Key::Up => {
             if !s.ai.quick.suggestions.is_empty() {
@@ -4443,7 +4646,7 @@ pub(crate) fn quick_ai_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -
                 s.ai.quick.suggestion_index = (s.ai.quick.suggestion_index + len - 1) % len;
                 return true;
             }
-            false
+            s.ai.quick.launcher_mode.shows_frame()
         }
         rune::Key::Text(text)
             if text.eq_ignore_ascii_case("+")
@@ -4507,7 +4710,29 @@ fn ai_chat_on_close(s: &mut Launcher, _tx: &mut Tx) {
     s.ai.chat_window = None;
 }
 
-fn ai_chat_on_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
+pub(crate) fn ai_chat_on_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
+    if s.ai.quick.launcher_mode == LauncherAiMode::Chat {
+        if s.ai.quick.menu == Some(QuickMenu::Plus) {
+            match &ev.key {
+                rune::Key::Escape => s.ai.quick.menu = None,
+                rune::Key::Down => move_quick_menu(s, 1),
+                rune::Key::Up => move_quick_menu(s, -1),
+                rune::Key::Enter => activate_quick_menu(s, tx),
+                _ => {
+                    s.ai.quick.menu = None;
+                    return false;
+                }
+            }
+            tx.focus("search", false);
+            return true;
+        }
+        if (ev.mods.ctrl || ev.mods.cmd)
+            && key_char(&ev.key).is_some_and(|ch| ch.eq_ignore_ascii_case(&'v'))
+            && s.ai_paste_attachment()
+        {
+            return true;
+        }
+    }
     if s.ai.chat.rename.is_some() {
         match &ev.key {
             rune::Key::Enter => {
@@ -4589,7 +4814,11 @@ fn ai_chat_on_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
                 s.ai.chat.notice = Some("Stopped".to_owned());
                 return true;
             }
-            tx.close_window();
+            if s.ai.quick.launcher_mode == LauncherAiMode::Chat {
+                s.close_launcher_ai_chat(tx);
+            } else {
+                tx.close_window();
+            }
             true
         }
         _ => false,
@@ -4686,3 +4915,153 @@ fn quick_action_on_key(s: &mut Launcher, ev: &rune::KeyEvent, tx: &mut Tx) -> bo
 }
 
 use crate::features::run_insertion_paste;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launcher_ai_moves_the_search_bar_and_streams_in_the_same_conversation() {
+        let profile = tempfile::tempdir().expect("temporary profile");
+        let args = crate::app::LaunchArgs {
+            data_dir: profile.path().to_owned(),
+            data_dir_overridden: false,
+            demo: false,
+            light: false,
+            glass: false,
+            startup_smoke: false,
+            interaction_smoke: false,
+            a11y_fixture: false,
+            setup_requested: false,
+            fixture_run: true,
+        };
+        let app = rune::App::new(crate::app::main_spec());
+        let handle = app.handle();
+        let init_handle = handle.clone();
+        let mut runtime = app
+            .init(move || Launcher::new(init_handle, args, Arc::new(Mutex::new(None))))
+            .headless_runtime((900.0, 630.0), rune::Env::new(true, 1.0));
+
+        runtime.set_system_reduced_motion(true);
+        handle.update(|s, tx| {
+            s.ai.config.enabled = true;
+            s.home.preferences.window_mode = ansa_storage::WindowMode::Compact;
+            s.setup = None;
+            tx.instant();
+        });
+        runtime.frame(0.0);
+        let header_rect = |runtime: &rune::Runtime<Launcher>| {
+            runtime
+                .elements()
+                .into_iter()
+                .find(|element| element.key.as_deref() == Some("header"))
+                .expect("search header")
+                .rect
+        };
+        let initial_header = header_rect(&runtime);
+        handle.update(|s, tx| {
+            s.open_launcher_ai(tx);
+            assert!(matches!(
+                s.ai.quick.launcher_mode,
+                LauncherAiMode::Prompt(_)
+            ));
+            assert_eq!(s.launcher_height(), crate::theme::HEADER_HEIGHT);
+            s.ai.quick.menu = Some(QuickMenu::Plus);
+            assert_eq!(s.launcher_height(), crate::theme::HEADER_HEIGHT);
+        });
+        runtime.frame(0.0);
+        assert_eq!(header_rect(&runtime), initial_header);
+        let elements = runtime.elements();
+        let gradient = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some("ai-gradient"))
+            .expect("gradient frame");
+        assert!(gradient.rect[1] < initial_header[1]);
+        let menu = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some("ai-menu"))
+            .expect("standard attachment popover");
+        assert!(menu.rect[1] >= initial_header[1] + initial_header[3]);
+        assert!(
+            elements
+                .iter()
+                .any(|element| element.key.as_deref() == Some("ai-back"))
+        );
+
+        handle.update(|s, tx| {
+            s.home.preferences.window_mode = ansa_storage::WindowMode::Expanded;
+            s.ai.quick.menu = None;
+            assert_eq!(s.launcher_height(), crate::home::EXPANDED_HEIGHT);
+            s.sync_window_height(tx);
+            tx.instant();
+        });
+        runtime.frame(0.0);
+        assert_eq!(header_rect(&runtime), initial_header);
+        let elements = runtime.elements();
+        let gradient = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some("ai-gradient"))
+            .expect("expanded gradient");
+        assert!(gradient.rect[3] > crate::home::EXPANDED_HEIGHT);
+        assert!(
+            elements
+                .iter()
+                .any(|element| element.key.as_deref() == Some("ai-prompt-empty"))
+        );
+        handle.update(|s, tx| {
+            s.ai.quick.menu = None;
+            s.query = TextEdit::new("= this is an AI prompt");
+            s.on_query_changed(tx);
+            assert!(s.engine.query().is_empty());
+
+            let now = Instant::now();
+            s.ai.quick
+                .chat
+                .messages
+                .push(Message::user("u0", "Ask", now_ms()));
+            s.ai.quick
+                .chat
+                .messages
+                .push(Message::assistant("a1", now_ms()));
+            let id = s.ai.quick.chat.id.clone();
+            let thinking_since = now - AI_MIN_THINKING;
+            s.ai.quick.launcher_mode = LauncherAiMode::Thinking(thinking_since);
+            s.ai.quick.stream.streaming = true;
+            apply_worker_event(s, WorkerEvent::Text("Answer".to_owned()), true);
+            s.poll_launcher_ai(tx);
+            assert_eq!(s.ai.quick.launcher_mode, LauncherAiMode::Closing(now));
+
+            s.ai.quick.launcher_mode = LauncherAiMode::Closing(now - AI_FRAME_CLOSE);
+            s.poll_launcher_ai(tx);
+            assert_eq!(s.ai.quick.launcher_mode, LauncherAiMode::Chat);
+            assert!(!s.ai.quick.open);
+            assert!(s.ai.chat.stream.streaming);
+            assert!(!s.ai.quick.stream.streaming);
+            apply_worker_event(s, WorkerEvent::Text(" continues".to_owned()), false);
+            let chat = s
+                .ai_chat_selected()
+                .expect("submitted conversation selected");
+            assert_eq!(chat.id, id);
+            assert_eq!(
+                chat.messages.last().map(|message| message.content.as_str()),
+                Some("Answer continues")
+            );
+            assert!(s.ai.chat_window.is_none());
+        });
+        runtime.frame(0.0);
+        let elements = runtime.elements();
+        let rect = |key: &str| {
+            elements
+                .iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"))
+                .rect
+        };
+        assert!(rect("search")[1] > rect("ai-chat-messages")[1]);
+        assert!(rect("ai-chat-bubble-u0")[0] > rect("ai-chat-bubble-a1")[0]);
+        assert!(!elements.iter().any(|element| matches!(
+            element.key.as_deref(),
+            Some("ai-gradient" | "ai-chat-sidebar")
+        )));
+    }
+}

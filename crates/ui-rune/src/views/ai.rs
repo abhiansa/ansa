@@ -8,6 +8,8 @@ use ansa_ai::quick_actions::{DiffSegment, QuickActionPanel};
 use rune::{
     Color, Cursor, Cx, El, ScrollSpec, TextStyle, col, el, icon, row, spacer, text, text_input,
 };
+use std::hash::{BuildHasher, RandomState};
+use std::sync::OnceLock;
 
 use super::centered_icon;
 use crate::Launcher;
@@ -72,13 +74,16 @@ fn paragraph_el(inlines: Vec<Inline>, t: &Theme, base_size: f32) -> El {
         match inline {
             Inline::Text(value) => text(value)
                 .font(sans(base_size, 450.0).lh(20.0))
-                .color(t.text),
+                .color(t.text)
+                .wrap(),
             Inline::Bold(value) => text(value)
                 .font(sans(base_size, 680.0).lh(20.0))
-                .color(t.text),
+                .color(t.text)
+                .wrap(),
             Inline::Italic(value) => text(value)
                 .font(sans(base_size, 450.0).lh(20.0))
-                .color(t.muted_text),
+                .color(t.muted_text)
+                .wrap(),
             Inline::Code(value) => row()
                 .px(4.0)
                 .py(1.0)
@@ -98,11 +103,16 @@ fn paragraph_el(inlines: Vec<Inline>, t: &Theme, base_size: f32) -> El {
             Inline::LineBreak => text(" ").font(sans(base_size, 450.0)),
         }
     };
-    let mut line = row().w_full().flex_wrap().items_center().gap(2.0);
-    for inline in inlines {
-        line = line.child(inline_el(inline));
+    let mut inlines = inlines.into_iter().map(inline_el);
+    if inlines.len() == 1 {
+        return inlines.next().expect("one inline");
     }
-    line
+    row()
+        .w_full()
+        .flex_wrap()
+        .items_center()
+        .gap(2.0)
+        .children(inlines.map(|inline| inline.max_w_full().min_w(0.0)))
 }
 
 /// Render a Markdown + LaTeX reply as Rune elements.
@@ -352,8 +362,14 @@ fn message_block(
     t: &Theme,
     streaming: bool,
     is_last: bool,
+    avatars: Option<ChatAvatars>,
 ) -> El {
-    let mut col_block = col().w_full().gap(4.0);
+    let embedded = avatars.is_some();
+    let user = message.role == ansa_ai::chat::Role::User;
+    let mut col_block = col().gap(4.0);
+    if !embedded {
+        col_block = col_block.w_full();
+    }
     let mut header = row().w_full().gap(6.0).items_center().child(
         text(match message.role {
             ansa_ai::chat::Role::User => "You",
@@ -372,7 +388,9 @@ fn message_block(
                 .color(t.faint),
         );
     }
-    col_block = col_block.child(header);
+    if !embedded {
+        col_block = col_block.child(header);
+    }
     if let Some(reasoning) = message
         .reasoning
         .as_ref()
@@ -400,8 +418,8 @@ fn message_block(
     if streaming && is_last {
         body_text.push('▍');
     }
-    if message.role == ansa_ai::chat::Role::User {
-        let mut bubble = col().w_full().gap(4.0);
+    if user {
+        let mut bubble = col().gap(4.0);
         if !body_text.trim().is_empty() {
             bubble = bubble.child(
                 text(body_text.clone())
@@ -427,6 +445,9 @@ fn message_block(
                     ),
             );
         }
+        if let Some(avatars) = avatars {
+            return launcher_chat_bubble(message, bubble, t, user, avatars);
+        }
         col_block = col_block.child(
             row().w_full().justify_end().child(
                 col()
@@ -442,6 +463,12 @@ fn message_block(
     } else {
         if !message.content.trim().is_empty() {
             col_block = col_block.child(markdown_el(&message.content, t, 13.5));
+        } else if embedded && streaming {
+            col_block = col_block.child(
+                text("Thinking…")
+                    .font(sans(13.5, 450.0))
+                    .color(t.muted_text),
+            );
         }
         if let Some(links) = link_source_list(&message.content, t) {
             col_block = col_block.child(links);
@@ -460,9 +487,133 @@ fn message_block(
                     .wrap(),
             );
         }
+        if let Some(avatars) = avatars {
+            return launcher_chat_bubble(message, col_block, t, user, avatars);
+        }
         col_block = col_block.child(el().w_full().h(1.0).fill(t.border));
     }
     col_block
+}
+
+fn launcher_chat_bubble(
+    message: &ansa_ai::chat::Message,
+    body: El,
+    t: &Theme,
+    user: bool,
+    avatars: ChatAvatars,
+) -> El {
+    let corners = if user {
+        [CARD_RADIUS, CARD_RADIUS, 0.0, CARD_RADIUS]
+    } else {
+        [CARD_RADIUS, CARD_RADIUS, CARD_RADIUS, 0.0]
+    };
+    let bubble = body
+        .key(format!("ai-chat-bubble-{}", message.id))
+        .label(if user { "You" } else { "Ansa" })
+        .max_w(crate::theme::WIDTH * 0.75)
+        .min_w(0.0)
+        .shrink()
+        .px(13.0)
+        .py(9.0)
+        .corners(corners)
+        .fill(if user { CLEAR } else { t.tile })
+        .border(1.0, t.border);
+    let avatar = avatars.render(user);
+    let line = row().w_full().gap(8.0).items_end();
+    if user {
+        line.justify_end().child(bubble).child(avatar)
+    } else {
+        line.child(avatar).child(bubble)
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct ChatAvatars {
+    user: usize,
+    assistant: usize,
+}
+
+impl ChatAvatars {
+    const BLOOM: [&[u8]; 3] = [
+        include_bytes!("../../assets/winkfold/user.png"),
+        include_bytes!("../../assets/winkfold/bloom-mira.png"),
+        include_bytes!("../../assets/winkfold/bloom-vega.png"),
+    ];
+    const PLANETS: [&[u8]; 4] = [
+        include_bytes!("../../assets/winkfold/ansa.png"),
+        include_bytes!("../../assets/winkfold/planets-mira.png"),
+        include_bytes!("../../assets/winkfold/planets-nova.png"),
+        include_bytes!("../../assets/winkfold/planets-orion.png"),
+    ];
+
+    pub(crate) fn shuffle(&mut self) {
+        let seed = RandomState::new();
+        let next = |current, count, user| {
+            // Pick any avatar except the one from the previous conversation.
+            (current + 1 + seed.hash_one(user) as usize % (count - 1)) % count
+        };
+        self.user = next(self.user, Self::BLOOM.len(), true);
+        self.assistant = next(self.assistant, Self::PLANETS.len(), false);
+    }
+
+    fn render(self, user: bool) -> El {
+        static BLOOM: [OnceLock<rune::Pixels>; ChatAvatars::BLOOM.len()] =
+            [const { OnceLock::new() }; ChatAvatars::BLOOM.len()];
+        static PLANETS: [OnceLock<rune::Pixels>; ChatAvatars::PLANETS.len()] =
+            [const { OnceLock::new() }; ChatAvatars::PLANETS.len()];
+        let (pixels, artwork) = if user {
+            (&BLOOM[self.user], Self::BLOOM[self.user])
+        } else {
+            (&PLANETS[self.assistant], Self::PLANETS[self.assistant])
+        };
+        let pixels = pixels.get_or_init(|| {
+            let image = image::load_from_memory_with_format(artwork, image::ImageFormat::Png)
+                .expect("bundled Winkfold PNG")
+                .into_rgba8();
+            rune::Pixels::from_rgba(image.width(), image.height(), image.into_raw())
+        });
+        el().size(30.0, 30.0)
+            .pixels_fit(pixels, rune::SurfaceFit::Fit)
+    }
+}
+
+pub(crate) fn launcher_chat_preview(t: &Theme, avatars: ChatAvatars) -> El {
+    let question = ansa_ai::chat::Message::user(
+        "preview-question",
+        "Who is the greatest f1 driver of all time?",
+        0,
+    );
+    let mut answer = ansa_ai::chat::Message::assistant("preview-answer", 0);
+    answer.content =
+        "Lewis Hamilton is widely regarded as the greatest Formula 1 driver of all time".to_owned();
+    let follow_up = ansa_ai::chat::Message::user("preview-follow-up", "Why is that?", 0);
+    let avatars = Some(avatars);
+
+    col()
+        .key("ai-prompt-empty")
+        .w_full()
+        .h_full()
+        .center()
+        .gap(20.0)
+        .child(
+            col()
+                .key("ai-prompt-preview")
+                .w(520.0)
+                .h(158.0)
+                .gap(12.0)
+                .inert()
+                .opacity(0.52)
+                .clip_fade(0.0, 0.0, 0.0, 118.0)
+                .child(message_block(&question, t, false, false, avatars))
+                .child(message_block(&answer, t, false, false, avatars))
+                .child(message_block(&follow_up, t, false, true, avatars)),
+        )
+        .child(
+            text("What's on your mind?")
+                .font(sans(24.0, 550.0))
+                .color(t.muted_text)
+                .offset(0.0, -34.0),
+        )
 }
 
 // --- Quick AI surface (palette) ----------------------------------------------
@@ -622,7 +773,7 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
         for (index, message) in chat.messages.iter().enumerate() {
             let is_last = index + 1 == message_count;
             let streaming_here = quick.stream.streaming && is_last;
-            messages = messages.child(message_block(message, t, streaming_here, is_last));
+            messages = messages.child(message_block(message, t, streaming_here, is_last, None));
         }
     }
     if let Some(trace) = &quick.stream.search_trace {
@@ -840,6 +991,9 @@ pub(crate) fn quick_ai_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
 /// Overlay menu for Quick AI (actions, model switch, reasoning, +).
 pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
     let rows = ai::quick_menu_rows(s);
+    let framed_attachments =
+        s.ai.quick.launcher_mode.shows_frame() && s.ai.quick.menu == Some(QuickMenu::Plus);
+    let reply_attachments = s.ai.quick.launcher_mode == ai::LauncherAiMode::Chat;
     let title = match s.ai.quick.menu {
         Some(QuickMenu::Actions) => "Quick AI actions",
         Some(QuickMenu::Model) => "Switch model",
@@ -856,12 +1010,13 @@ pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
         .max_h(270.0);
     for (index, menu_row) in rows.into_iter().enumerate() {
         let selected = menu_row.selected;
+        let enabled = menu_row.enabled;
         list = list.child(
             row()
                 .key(format!("ai-menu-{index}"))
                 .role("button")
                 .label(menu_row.label.clone())
-                .focusable(true)
+                .focusable(enabled)
                 .hit()
                 .w_full()
                 .h(34.0)
@@ -873,11 +1028,14 @@ pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| {
-                    if s.ai.quick.menu.is_none() {
+                    if !enabled || s.ai.quick.menu.is_none() {
                         return;
                     }
                     s.ai.quick.menu_index = index;
                     ai::activate_quick_menu(s, tx);
+                    if framed_attachments || reply_attachments {
+                        tx.focus("search", false);
+                    }
                 })
                 .child(
                     text(menu_row.label)
@@ -899,14 +1057,9 @@ pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
                 ),
         );
     }
-    t.popup(col(), 18.0)
+    let menu = t
+        .popup(col(), 18.0)
         .key("ai-menu")
-        .pin(
-            None,
-            None,
-            Some(FLOATING_FOOTER_INSET),
-            Some(FLOATING_FOOTER_INSET + 42.0),
-        )
         .w(360.0)
         .gap(0.0)
         .radius(CARD_RADIUS)
@@ -925,7 +1078,33 @@ pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
                 .child(spacer())
                 .child(keycap("Esc", t)),
         )
-        .child(col().w_full().padding(6.0).child(list))
+        .child(col().w_full().padding(6.0).child(list));
+    if reply_attachments {
+        menu.anchored(
+            "ai-frame-attachments",
+            rune::Side::Top,
+            rune::Align::Start,
+            6.0,
+        )
+    } else if framed_attachments {
+        menu.anchored(
+            "ai-frame-attachments",
+            rune::Side::Bottom,
+            rune::Align::End,
+            if s.ai_uses_expanded_window() {
+                6.0
+            } else {
+                14.0
+            },
+        )
+    } else {
+        menu.pin(
+            None,
+            None,
+            Some(FLOATING_FOOTER_INSET),
+            Some(FLOATING_FOOTER_INSET + 42.0),
+        )
+    }
 }
 
 // --- AI Chat window ----------------------------------------------------------
@@ -977,12 +1156,22 @@ fn chat_model_label(s: &Launcher, chat: Option<&Chat>) -> String {
 pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     let t = s.theme();
     cx.caption_color(t.text);
+    chat_surface(s, &t, None)
+}
+
+pub(crate) fn chat_surface(s: &Launcher, t: &Theme, launcher_scale: Option<f32>) -> El {
+    let embedded = launcher_scale.is_some();
+    let t = *t;
     let selected_chat = s.ai_chat_selected();
     let mut root = col()
         .key("ai-chat-root")
         .w_full()
         .h_full()
-        .fill(if t.glass { CLEAR } else { t.background });
+        .fill(if t.glass || embedded {
+            CLEAR
+        } else {
+            t.background
+        });
 
     let meter_label = selected_chat
         .map(|chat| chat.context_meter(&s.ai.config, 0).label())
@@ -1082,6 +1271,24 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     if selected_chat.is_some_and(|chat| chat.pinned) {
         header = header.child(icon(Icon::Pin.rune(), 13.0).color(t.muted_text));
     }
+    if let Some(scale) = launcher_scale {
+        header = row()
+            .w_full()
+            .h(crate::theme::HEADER_HEIGHT)
+            .px(12.0)
+            .items_center()
+            .window_drag()
+            .child(super::launcher::icon_button(
+                "ai-chat-back",
+                "Back",
+                Icon::Back,
+                t,
+                scale,
+                |s, tx| {
+                    s.close_launcher_ai_chat(tx);
+                },
+            ));
+    }
     root = root.child(header);
 
     let mut sidebar = col()
@@ -1097,7 +1304,11 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         });
-    let groups = group_by_day(&s.ai.chat.chats, ansa_ai::store::now_ms());
+    let groups = if embedded {
+        Vec::new()
+    } else {
+        group_by_day(&s.ai.chat.chats, ansa_ai::store::now_ms())
+    };
     if groups.is_empty() {
         sidebar = sidebar.child(
             text("No conversations yet")
@@ -1182,12 +1393,10 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                 conversation = conversation.child(menu_col);
             }
             QuickMenu::Model => {
-                let mut menu_col = t
-                    .popup(col(), 16.0)
+                let mut models = col()
                     .w_full()
                     .padding(6.0)
                     .gap(1.0)
-                    .radius(CARD_RADIUS)
                     .scroll(ScrollSpec {
                         stick_bottom: false,
                     })
@@ -1199,7 +1408,7 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                     let current =
                         selected_chat.and_then(|chat| chat.model.as_ref()) == Some(&reference);
                     let reference_clone = reference.clone();
-                    menu_col = menu_col.child(
+                    models = models.child(
                         row()
                             .key(format!("ai-chat-model-{index}"))
                             .role("button")
@@ -1224,7 +1433,12 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                             .child(text(label).font(sans(12.0, 500.0)).color(t.text)),
                     );
                 }
-                conversation = conversation.child(menu_col);
+                conversation = conversation.child(
+                    t.popup(col(), 16.0)
+                        .w_full()
+                        .radius(CARD_RADIUS)
+                        .child(models),
+                );
             }
             _ => {}
         }
@@ -1262,6 +1476,9 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .min_h(0.0)
         .gap(12.0)
         .scroll(ScrollSpec { stick_bottom: true });
+    if embedded {
+        messages = messages.clip_fade(0.0, 0.0, 0.0, 14.0).pb(14.0);
+    }
     match selected_chat {
         None => {
             messages = messages.child(
@@ -1307,7 +1524,13 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
             for (index, message) in chat.messages.iter().enumerate() {
                 let is_last = index + 1 == count;
                 let streaming_here = s.ai.chat.stream.streaming && is_last;
-                messages = messages.child(message_block(message, &t, streaming_here, is_last));
+                messages = messages.child(message_block(
+                    message,
+                    &t,
+                    streaming_here,
+                    is_last,
+                    embedded.then_some(s.ai.quick.avatars),
+                ));
             }
             if let Some(trace) = &s.ai.chat.stream.search_trace {
                 messages = messages.child(
@@ -1320,13 +1543,9 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                     .color(t.muted_text),
                 );
             }
-            if let Some(status) =
-                s.ai.chat
-                    .stream
-                    .status
-                    .as_ref()
-                    .filter(|_| s.ai.chat.stream.streaming)
-            {
+            if let Some(status) = s.ai.chat.stream.status.as_ref().filter(|status| {
+                s.ai.chat.stream.streaming && (!embedded || status.as_str() != "Thinking…")
+            }) {
                 messages = messages.child(
                     text(status.clone())
                         .font(sans(11.0, 500.0))
@@ -1353,6 +1572,14 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                 .wrap(),
         );
     }
+    if embedded && let Some(error) = &s.ai.quick.error {
+        conversation = conversation.child(
+            text(error.clone())
+                .font(sans(11.5, 500.0))
+                .color(t.danger)
+                .wrap(),
+        );
+    }
 
     if s.ai.config.suggested_replies
         && !s.ai.chat.suggestions.is_empty()
@@ -1375,9 +1602,12 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
                     .fill(t.tile)
                     .hover(t.hover)
                     .cursor(Cursor::Pointer)
-                    .on_press(move |s: &mut Launcher, _tx: &mut rune::Tx| {
+                    .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| {
                         s.ai.chat.draft = rune::TextEdit::new(value.clone());
                         s.ai_send_chat();
+                        if embedded {
+                            tx.focus("search", false);
+                        }
                     })
                     .child(
                         text(suggestion.clone())
@@ -1387,6 +1617,10 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
             );
         }
         conversation = conversation.child(suggestions);
+    }
+
+    if embedded {
+        return root.child(conversation.w_full().pt(0.0));
     }
 
     let draft_focused = s.ai.chat.draft.focused;
@@ -1478,7 +1712,7 @@ pub(crate) fn ai_chat_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
             .grow(1.0)
             .min_h(0.0)
             .child(sidebar)
-            .child(conversation),
+            .child(conversation.h_full()),
     );
     root
 }

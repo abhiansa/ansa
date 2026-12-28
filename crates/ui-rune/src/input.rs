@@ -38,6 +38,9 @@ fn key_text_char(key: &Key) -> Option<char> {
 }
 
 pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if s.ai.quick.launcher_mode == crate::ai::LauncherAiMode::Chat {
+        return crate::ai::ai_chat_on_key(s, ev, tx);
+    }
     // External command-link confirmation is modal over every surface. Cancel
     // is focused by default so an incidental Enter never runs the command.
     if s.deeplink_confirm.is_some() {
@@ -200,8 +203,11 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
     }
 
     // Quick AI message box.
-    if s.ai.quick.open && crate::ai::quick_ai_key(s, ev, tx) {
-        return true;
+    if s.ai.quick.open {
+        let handled = crate::ai::quick_ai_key(s, ev, tx);
+        if handled || s.ai.quick.launcher_mode.shows_frame() {
+            return handled;
+        }
     }
 
     // Global combos.
@@ -537,7 +543,7 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                 && !ev.mods.cmd
                 && !ev.mods.logo =>
         {
-            s.open_quick_ai("", tx);
+            s.open_launcher_ai(tx);
             true
         }
         Key::Down => {

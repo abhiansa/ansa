@@ -566,6 +566,15 @@ impl Launcher {
         }
     }
 
+    pub(crate) fn shell_top_margin(&self) -> f32 {
+        let margin = self.shell_margin();
+        if self.ai.config.enabled {
+            margin + theme::AI_FRAME_LABEL_HEIGHT
+        } else {
+            margin
+        }
+    }
+
     pub(crate) fn presentation(&self, query_resolved: bool) -> Presentation {
         Presentation::derive(
             !self.engine.query().trim().is_empty()
@@ -586,6 +595,17 @@ impl Launcher {
     }
 
     pub(crate) fn launcher_height(&self) -> f32 {
+        let ai_mode = self.ai.quick.launcher_mode;
+        if ai_mode == crate::ai::LauncherAiMode::Chat {
+            return theme::FORM_HEIGHT;
+        }
+        if ai_mode.shows_frame() {
+            return if self.ai_uses_expanded_window() || self.ai.quick.has_expanded_menu() {
+                home::EXPANDED_HEIGHT
+            } else {
+                theme::HEADER_HEIGHT
+            };
+        }
         if self.camera_active() {
             return theme::CAMERA_HEIGHT;
         }
@@ -598,6 +618,20 @@ impl Launcher {
         self.presentation(false).height()
     }
 
+    pub(crate) fn ai_uses_expanded_window(&self) -> bool {
+        self.home.preferences.window_mode == ansa_storage::WindowMode::Expanded
+    }
+
+    fn launcher_window_height(&self) -> f32 {
+        let height = self.launcher_height();
+        if self.ai.quick.launcher_mode.shows_frame() {
+            // Reserve room for the popover before the user opens it.
+            height.max(theme::HEADER_HEIGHT + theme::AI_ATTACHMENT_GUTTER)
+        } else {
+            height
+        }
+    }
+
     pub(crate) fn sync_window_height_requested(&mut self) {
         self.requested_height = 0.0;
     }
@@ -608,7 +642,7 @@ impl Launcher {
             tx.set_resize_anchor(rune::ResizeAnchor::TopLeft);
             tx.resize_window_instant((
                 WIDTH + 2.0 * self.shell_margin(),
-                height + 2.0 * theme::SHELL_MARGIN,
+                height + self.shell_top_margin() + self.shell_margin(),
             ));
         }
     }
@@ -617,7 +651,7 @@ impl Launcher {
     /// the panel's layout frame. Growing makes room immediately so the panel can
     /// open downward; shrinking waits for the collapse animation to finish.
     pub(crate) fn sync_window_height(&mut self, tx: &mut Tx) {
-        let target = self.launcher_height();
+        let target = self.launcher_window_height();
         if self.demo || self.fixture_run() {
             self.shrink_deadline = None;
             self.apply_window_height(tx, target);
@@ -645,12 +679,12 @@ impl Launcher {
     /// the Settings window. The top-left anchor keeps the compact search bar at
     /// the same screen position as the expanded header.
     fn sync_main_window_size(&mut self) {
-        let wanted = self.launcher_height();
+        let wanted = self.launcher_window_height();
         self.shrink_deadline = None;
         self.requested_height = wanted;
         let size = (
             WIDTH + 2.0 * self.shell_margin(),
-            wanted + 2.0 * theme::SHELL_MARGIN,
+            wanted + self.shell_top_margin() + self.shell_margin(),
         );
         if let Ok(slot) = self.main_window.lock()
             && let Some(window) = slot.as_ref()
@@ -774,6 +808,9 @@ impl Launcher {
             return;
         }
         self.leave_camera_on_hide();
+        if self.ai.quick.launcher_mode.shows_frame() {
+            self.close_quick_ai(tx);
+        }
         self.settings_open = true;
         self.suppress_focus_dismiss = true;
         self.ai_prepare_fields();
@@ -868,6 +905,14 @@ impl Launcher {
         }
         self.close_quick_look();
         self.leave_camera_on_hide();
+        if self.ai.quick.launcher_mode.shows_frame() {
+            self.reset_quick_ai();
+        } else if self.ai.quick.launcher_mode == crate::ai::LauncherAiMode::Chat
+            && restore
+            && self.home.preferences.reset == ansa_storage::RootReset::Immediate
+        {
+            self.reset_launcher_ai_chat();
+        }
         self.deeplink_confirm = None;
         self.pending_deeplinks.clear();
         self.visible = false;
@@ -1265,6 +1310,7 @@ impl Launcher {
             || self.local.form.is_some()
             || self.window.editor.is_some()
             || self.ai.quick.open
+            || self.ai.quick.launcher_mode == crate::ai::LauncherAiMode::Chat
             || self.local.clipboard_edit.is_some()
             || self.local.quick_look.is_some()
             || self.local.active_run.is_some()
@@ -1608,6 +1654,8 @@ impl Launcher {
         let mut changed = false;
         let (ai_changed, ai_active) = crate::ai::poll_ai(self, tx);
         changed |= ai_changed;
+        let ai_frame_active = self.poll_launcher_ai(tx);
+        changed |= ai_frame_active;
         if self.process_pending_deeplinks(tx) {
             changed = true;
         }
@@ -1708,14 +1756,14 @@ impl Launcher {
             }
         }
         if self.requested_height <= 0.5 {
-            let target = self.launcher_height();
+            let target = self.launcher_window_height();
             self.apply_window_height(tx, target);
         }
         if let Some(deadline) = self.shrink_deadline
             && Instant::now() >= deadline
         {
             self.shrink_deadline = None;
-            let target = self.launcher_height();
+            let target = self.launcher_window_height();
             if target < self.requested_height - 0.5 {
                 self.apply_window_height(tx, target);
                 changed = true;
@@ -1736,35 +1784,37 @@ impl Launcher {
         }
         // Keep a lightweight poll timer for clipboard capture, OCR and shortcut queues.
         let camera_fast = self.camera_needs_fast_tick();
-        let wake = if (cfg!(windows) && self.setup_shortcut_recording()) || camera_fast {
-            Duration::from_millis(16)
-        } else if (self.startup_smoke && self.smoke_frames < 2) || shrink_pending {
-            Duration::from_millis(30)
-        } else if self.camera_active()
-            || self.quick_look_has_media()
-            || ai_active
-            || self.ai.quick.stream.streaming
-            || self.ai.chat.stream.streaming
-            || self
-                .ai
-                .qa_panel
-                .as_ref()
-                .is_some_and(|panel| panel.panel.streaming)
-        {
-            Duration::from_millis(33)
-        } else if self.local.active_run.is_some()
-            || self.extension_running()
-            || self.extension_remote_busy()
-        {
-            Duration::from_millis(80)
-        } else if !self.demo
-            && !self.fixture_run()
-            && (self.local.clipboard_settings.enabled || self.ocr_work_pending())
-        {
-            Duration::from_millis(250)
-        } else {
-            Duration::from_millis(1000)
-        };
+        let wake =
+            if (cfg!(windows) && self.setup_shortcut_recording()) || camera_fast || ai_frame_active
+            {
+                Duration::from_millis(16)
+            } else if (self.startup_smoke && self.smoke_frames < 2) || shrink_pending {
+                Duration::from_millis(30)
+            } else if self.camera_active()
+                || self.quick_look_has_media()
+                || ai_active
+                || self.ai.quick.stream.streaming
+                || self.ai.chat.stream.streaming
+                || self
+                    .ai
+                    .qa_panel
+                    .as_ref()
+                    .is_some_and(|panel| panel.panel.streaming)
+            {
+                Duration::from_millis(33)
+            } else if self.local.active_run.is_some()
+                || self.extension_running()
+                || self.extension_remote_busy()
+            {
+                Duration::from_millis(80)
+            } else if !self.demo
+                && !self.fixture_run()
+                && (self.local.clipboard_settings.enabled || self.ocr_work_pending())
+            {
+                Duration::from_millis(250)
+            } else {
+                Duration::from_millis(1000)
+            };
         tx.wake_after(wake);
         changed
     }

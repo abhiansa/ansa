@@ -6,6 +6,10 @@ use rune::{BackdropBlur, Color, El, Shadow, el};
 pub(crate) const WIDTH: f32 = 860.0;
 /// Search / breadcrumb header height.
 pub(crate) const HEADER_HEIGHT: f32 = 54.0;
+pub(crate) const AI_FRAME_LABEL_HEIGHT: f32 = 36.0;
+pub(crate) const AI_FRAME_INSET: f32 = 4.0;
+/// Transparent area beneath compact AI for its attachment popover and shadow.
+pub(crate) const AI_ATTACHMENT_GUTTER: f32 = 170.0;
 /// Results + preview region height.
 pub(crate) const CONTENT_HEIGHT: f32 = 440.0;
 /// Inset of the floating footer buttons from the launcher border.

@@ -971,6 +971,9 @@ impl Launcher {
     }
 
     pub(crate) fn on_query_changed(&mut self, tx: &mut Tx) {
+        if self.ai.quick.open {
+            return;
+        }
         let query = self.query.text.clone();
         if let Some(emoji) = daily::emoji_mode_query(&query) {
             self.leave_feature_mode();
@@ -1000,7 +1003,7 @@ impl Launcher {
         if self.form_open() || self.setup.is_some() {
             return;
         }
-        if self.ai.config.enabled && self.local.mode.is_none() && !self.ai.quick.open {
+        if self.ai.config.enabled && self.local.mode.is_none() {
             let trimmed_start = query.trim_start();
             let lower = trimmed_start.to_ascii_lowercase();
             for prefix in ["ai ", "ask "] {
@@ -1685,6 +1688,11 @@ impl Launcher {
 
     /// Switches into a feature surface without requesting focus (used by headless scenes).
     pub(crate) fn enter_feature_state(&mut self, kind: FeatureKind, query: &str) {
+        if self.ai.quick.launcher_mode.shows_frame() {
+            self.reset_quick_ai();
+        } else if self.ai.quick.launcher_mode == crate::ai::LauncherAiMode::Chat {
+            self.reset_launcher_ai_chat();
+        }
         self.panel = None;
         self.detail = None;
         self.setup = None;
@@ -3733,7 +3741,7 @@ impl Launcher {
         }
         let command_id = command.id.as_str();
         if command_id == crate::ai::AI_ASK_COMMAND_ID {
-            self.open_quick_ai("", tx);
+            self.open_launcher_ai(tx);
             self.record_use(&command.id);
             return;
         }

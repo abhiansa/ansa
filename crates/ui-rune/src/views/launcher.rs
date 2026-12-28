@@ -21,7 +21,7 @@ use crate::setup::{step_body, step_title};
 use crate::theme::{
     self, CAPTURE_CORNER_RADIUS, CARD_RADIUS, CHIP_RADIUS, CLEAR, CONTROL_RADIUS, CORNER_RADIUS,
     FLOATING_FOOTER_CLEARANCE, FLOATING_FOOTER_FADE, FLOATING_FOOTER_INSET, HEADER_HEIGHT,
-    KEYCAP_RADIUS, MODAL_RADIUS, ROW_HEIGHT, ROW_RADIUS, SHELL_MARGIN, Theme, WIDTH,
+    KEYCAP_RADIUS, MODAL_RADIUS, ROW_HEIGHT, ROW_RADIUS, Theme, WIDTH,
 };
 use crate::views::clipboard::{
     ClipboardKind, ClipboardMode, ClipboardStatus, ClipboardTypeFilter, ImagePreview, LinkPreview,
@@ -116,7 +116,7 @@ where
         .child(text(label).font(sans(12.0, 600.0)).color(ink))
 }
 
-fn icon_button<F>(
+pub(super) fn icon_button<F>(
     key: &'static str,
     label: &'static str,
     glyph: Icon,
@@ -376,14 +376,6 @@ fn selection_fill(t: Theme, glass: bool, selected: bool) -> Color {
     if selected { t.selected(glass) } else { CLEAR }
 }
 
-fn shell_margin(s: &Launcher) -> f32 {
-    if s.demo && s.demo_shadow_disabled {
-        0.0
-    } else {
-        SHELL_MARGIN
-    }
-}
-
 fn shell_radius(s: &Launcher) -> f32 {
     if s.demo && s.demo_shadow_disabled {
         CAPTURE_CORNER_RADIUS
@@ -399,38 +391,60 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     cx.caption_color(t.text);
     let insets = cx.chrome_insets();
     let ui_scale = cx.env().scale.max(0.1);
+    let ai_mode = s.ai.quick.launcher_mode;
+    let ai_frame = ai_mode.shows_frame();
+    let ai_glass = ai_frame && effective_glass;
+    let ai_chat = ai_mode == crate::ai::LauncherAiMode::Chat;
     let panel_height = s.launcher_height();
-    let content_height = panel_height;
     let expanded = panel_height > HEADER_HEIGHT + 2.5;
     let camera_active = s.active_feature_kind() == Some(FeatureKind::Camera);
     let show_floating_actions = expanded
         && s.local.form.is_none()
         && s.setup.is_none()
         && s.detail.is_none()
-        && !camera_active;
+        && !camera_active
+        && !ai_frame
+        && !ai_chat;
 
     let radius = shell_radius(s);
-    let margin = shell_margin(s);
+    let margin = s.shell_margin();
     let mut panel = col()
         .key("panel")
         .w(WIDTH)
         .h(panel_height)
         .radius(radius)
-        .continuous_corners()
         .clip_rounded(radius)
-        .fill(t.panel_fill(effective_glass));
-    if effective_glass {
-        panel = launcher_glass(panel, &t);
+        .fill(if ai_glass {
+            CLEAR
+        } else {
+            t.panel_fill(effective_glass)
+        });
+    if !ai_glass {
+        panel = panel.continuous_corners();
+        if effective_glass {
+            panel = launcher_glass(panel, &t);
+        }
     }
 
     // Header / search row. Open Camera is edge-to-edge and draws its own
     // compact back affordance over the preview.
-    let mut content = col().key("shell").w_full().h(content_height).min_h(0.0);
-    if !camera_active {
+    let mut content = col().key("shell").w_full().h(panel_height).min_h(0.0);
+    if !camera_active && !ai_chat && !ai_frame {
         content = content.child(header(s, &t, insets, ui_scale));
     }
 
-    let body = if let Some(setup) = &s.setup {
+    let body = if ai_chat {
+        col()
+            .key("launcher-ai-chat")
+            .w_full()
+            .h_full()
+            .transition(rune::Transition::opacity().combined(rune::Transition::offset(0.0, 8.0)))
+            .child(crate::views::ai::chat_surface(s, &t, Some(ui_scale)))
+    } else if ai_frame && s.ai_uses_expanded_window() {
+        crate::views::ai::launcher_chat_preview(&t, s.ai.quick.preview_avatars)
+    } else if ai_frame {
+        el()
+    } else if let Some(setup) = &s.setup {
         setup_card(s, setup, &t, ui_scale)
     } else if let Some(detail) = &s.detail {
         detail_panel(detail, &t)
@@ -448,12 +462,33 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         root_surface(s, &t, ui_scale)
     };
     let mut body_slot = col().key("body-slot").w_full().grow(1.0).min_h(0.0);
+    if ai_chat {
+        body_slot = body_slot.pb(HEADER_HEIGHT + FLOATING_FOOTER_INSET);
+    } else if ai_frame {
+        body_slot = body_slot.pt(HEADER_HEIGHT);
+    }
     if show_floating_actions {
         body_slot = body_slot.clip_fade(0.0, 0.0, 0.0, FLOATING_FOOTER_FADE);
     }
     content = content.child(body_slot.child(body));
 
     panel = panel.child(content);
+    if ai_frame || ai_chat {
+        let (side, top) = if ai_chat {
+            (
+                FLOATING_FOOTER_INSET,
+                panel_height - HEADER_HEIGHT - FLOATING_FOOTER_INSET,
+            )
+        } else {
+            (0.0, 0.0)
+        };
+        panel = panel.child(header(s, &t, insets, ui_scale).pin(
+            Some(side),
+            Some(top),
+            Some(side),
+            None,
+        ));
+    }
 
     // Floating footer buttons over the fading content.
     if show_floating_actions {
@@ -484,7 +519,10 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     if s.local.clipboard_type_open && s.active_feature_kind() == Some(FeatureKind::Clipboard) {
         panel = panel.child(clipboard_type_menu(s, &t, ui_scale));
     }
-    if s.ai.quick.open && s.ai.quick.menu.is_some() {
+    if s.ai.quick.open && s.ai.quick.has_expanded_menu() {
+        panel = panel.child(crate::views::ai::quick_menu_overlay(s, &t));
+    }
+    if ai_chat && s.ai.quick.menu == Some(crate::ai::QuickMenu::Plus) {
         panel = panel.child(crate::views::ai::quick_menu_overlay(s, &t));
     }
     if let Some(FeatureMode::Extensions(mode)) = s.local.mode.as_ref()
@@ -510,11 +548,15 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .radius(radius)
         .border(1.0 / ui_scale, t.border)
         .inert();
-    panel = panel.child(outline.continuous_corners());
+    panel = panel.child(if ai_glass {
+        outline
+    } else {
+        outline.continuous_corners()
+    });
 
     // The panel clips its contents; the shadow needs to paint outside that clip.
     let mut frame = col().key("panel-frame");
-    if !(s.demo && s.demo_shadow_disabled) {
+    if !(s.demo && s.demo_shadow_disabled) && !ai_glass {
         frame = frame
             .radius(radius)
             .continuous_corners()
@@ -527,13 +569,26 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         .w_full()
         .h_full()
         .padding(margin)
+        .pt(s.shell_top_margin())
         .justify_start()
-        .items_start()
-        .child(frame.child(panel));
+        .items_start();
+    if ai_frame {
+        root = root.child(ai_search_frame(
+            s,
+            &t,
+            panel_height,
+            ai_glass,
+            cx.system_reduced_motion(),
+        ));
+    }
+    root = root.child(frame.child(panel));
+    if ai_frame && s.ai.quick.menu == Some(crate::ai::QuickMenu::Plus) {
+        root = root.child(crate::views::ai::quick_menu_overlay(s, &t));
+    }
     if s.ai.config.enabled {
         root = root.on_drop_files(
-            |s: &mut Launcher, files: &[std::path::PathBuf], _tx: &mut Tx| {
-                if s.ai.quick.open {
+            move |s: &mut Launcher, files: &[std::path::PathBuf], _tx: &mut Tx| {
+                if s.ai.quick.open || ai_chat {
                     s.ai_attach_paths(files);
                 }
             },
@@ -558,9 +613,153 @@ fn launcher_glass(surface: El, t: &Theme) -> El {
     surface.system_material_with(SystemMaterial::Glass, params)
 }
 
+fn rounded_frame_path([left, top, width, height]: [f32; 4], r: f32) -> String {
+    let right = left + width;
+    let bottom = top + height;
+    let x0 = left + r;
+    let x1 = right - r;
+    let y0 = top + r;
+    let y1 = bottom - r;
+    format!(
+        "M{x0} {top} H{x1} A{r} {r} 0 0 1 {right} {y0} V{y1} \
+         A{r} {r} 0 0 1 {x1} {bottom} H{x0} A{r} {r} 0 0 1 {left} {y1} V{y0} \
+         A{r} {r} 0 0 1 {x0} {top} Z"
+    )
+}
+
+const AI_GRADIENT_GRAIN: &str = r#"
+@fragment
+fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
+    let color = rune_sample_srgb(in.uv);
+    let pixel = vec2<u32>(floor(in.pos.xy));
+    var hash = pixel.x * 374761393u + pixel.y * 668265263u;
+    hash = (hash ^ (hash >> 13u)) * 1274126177u;
+    let grain = f32((hash ^ (hash >> 16u)) & 255u) / 255.0 - 0.5;
+    let rgb = clamp(color.rgb + vec3<f32>(grain * 0.12), vec3<f32>(0.0), vec3<f32>(1.0));
+    return rune_from_srgb(vec4<f32>(rgb, color.a));
+}
+"#;
+
+fn ai_search_frame(
+    s: &Launcher,
+    t: &Theme,
+    panel_height: f32,
+    glass: bool,
+    reduced_motion: bool,
+) -> El {
+    use theme::{AI_FRAME_INSET, AI_FRAME_LABEL_HEIGHT};
+
+    let quick = &s.ai.quick;
+    let now = std::time::Instant::now();
+    let (reveal, phase) = if reduced_motion {
+        (1.0, 0.0)
+    } else {
+        (
+            quick.launcher_mode.frame_reveal(now),
+            now.saturating_duration_since(quick.frame_started_at)
+                .as_secs_f32()
+                / 4.0,
+        )
+    };
+    let flow = (phase * std::f32::consts::TAU).sin();
+    let red = theme::rgb(0xe7000b);
+    let stops = [
+        (0.0, red),
+        (0.10 + 0.045 * flow, red),
+        (0.49 + 0.14 * flow, theme::rgb(0xe9767b)),
+        (1.0, t.background),
+    ];
+    let status = if quick.launcher_mode.waiting() {
+        "Thinking…"
+    } else {
+        quick
+            .error
+            .as_deref()
+            .or(quick.notice.as_deref())
+            .unwrap_or("AI mode")
+    };
+    let label_height = AI_FRAME_LABEL_HEIGHT * reveal;
+    let inset = (AI_FRAME_INSET * reveal).min(s.shell_margin());
+    let side = s.shell_margin() - inset;
+    let strip = row()
+        .key("ai-frame-status")
+        .w_full()
+        .h(label_height)
+        .px(20.0)
+        .gap(8.0)
+        .items_center()
+        .clip_rounded(0.0)
+        .child(
+            row()
+                .max_w(WIDTH - 48.0)
+                .px(7.0)
+                .h(20.0)
+                .items_center()
+                .child(
+                    text(status.to_owned())
+                        .font(sans(12.0, 600.0))
+                        .color(Color::WHITE)
+                        .truncate(),
+                ),
+        );
+    let radius = shell_radius(s);
+    let outer_radius = radius + inset;
+    let frame = col()
+        .key("ai-gradient")
+        .pin(
+            Some(side),
+            Some(s.shell_top_margin() - label_height),
+            Some(side),
+            None,
+        )
+        .h(panel_height + label_height + inset)
+        .radius(outer_radius);
+    let gradient = el()
+        .key("ai-gradient-ink")
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .radius(outer_radius)
+        .inert();
+    let (frame, gradient) = if glass {
+        // One native backdrop for both surfaces. Tint only the ring so the
+        // search bar and chat prompt keep the launcher theme's neutral glass.
+        let frame = launcher_glass(frame.fill(t.panel_fill(true)), t);
+        let frame = if s.demo && s.demo_shadow_disabled {
+            frame
+        } else {
+            frame.shadow_outside().box_shadow(t.elevation_shadow())
+        };
+        (
+            frame,
+            gradient.shape_with(move |[width, height], _| {
+                let outer = rounded_frame_path([0.0, 0.0, width, height], outer_radius);
+                let inner = rounded_frame_path([inset, label_height, WIDTH, panel_height], radius);
+                let stops = stops.map(|(position, color)| (position, color.alpha(0.72 * reveal)));
+                rune::Shape::new().fill_svg_gradient_with(
+                    &format!("{outer} {inner}"),
+                    rune::FillRule::EvenOdd,
+                    rune::ShapeGradient::linear([0.0, 0.0], [width, 0.0], stops),
+                )
+            }),
+        )
+    } else {
+        (
+            frame.continuous_corners().opacity(reveal),
+            gradient
+                .continuous_corners()
+                .linear_gradient(std::f32::consts::FRAC_PI_2, stops),
+        )
+    };
+    frame
+        .child(gradient.shader(rune::ElementShader::new(AI_GRADIENT_GRAIN)))
+        .child(strip.opacity(if glass { reveal } else { 1.0 }))
+}
+
 fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El {
-    let placeholder: String = if s.ai.quick.open {
-        format!("Ask AI… ({} or Tab to send)", platform_ui::enter_key())
+    let reply = s.ai.quick.launcher_mode == crate::ai::LauncherAiMode::Chat;
+    let placeholder: String = if reply {
+        "Reply…".to_owned()
+    } else if s.ai.quick.open {
+        "Ask AI…".to_owned()
     } else if s.setup.is_some() {
         "Setup".to_owned()
     } else if s.local.form.is_some() {
@@ -580,21 +779,75 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
     } else {
         "Search apps, commands, or type = to calculate".to_owned()
     };
-    let mut input = text_input(&s.query, sans(17.0, 480.0).lh(26.0))
+    let draft = if reply { &s.ai.chat.draft } else { &s.query };
+    let mut input = text_input(draft, sans(17.0, 480.0).lh(26.0))
         .key("search")
-        .label("Search apps, commands, or calculate")
-        .single_line()
+        .label(if reply {
+            "Reply to AI"
+        } else if s.ai.quick.open {
+            "Ask AI"
+        } else {
+            "Search apps, commands, or calculate"
+        })
         .grow(1.0)
         .h(38.0)
         .py(6.0)
         .color(t.text)
         .placeholder(placeholder, t.muted_text)
-        .on_edit(|s: &mut Launcher| &mut s.query)
-        .on_input_change(|s: &mut Launcher, tx: &mut Tx| s.on_query_changed(tx));
+        .on_edit(move |s: &mut Launcher| {
+            if reply {
+                &mut s.ai.chat.draft
+            } else {
+                &mut s.query
+            }
+        })
+        .on_input_change(move |s: &mut Launcher, tx: &mut Tx| {
+            if reply {
+                s.ai.chat.draft.focused = true;
+            } else {
+                s.on_query_changed(tx);
+            }
+        });
+    if !reply {
+        input = input.single_line();
+    }
+    let bar = row()
+        .key("header")
+        .h(HEADER_HEIGHT)
+        .gap(10.0)
+        .items_center();
+    if reply {
+        let streaming = s.ai.chat.stream.streaming;
+        return bar
+            .px(8.0)
+            .radius(CARD_RADIUS)
+            .fill(t.field)
+            .border(1.0 / scale, t.border)
+            .child(launcher_ai_attachments(*t, scale))
+            .child(input)
+            .children(launcher_ai_attachment_count(s, t))
+            .child(icon_button(
+                "ai-chat-send",
+                if streaming { "Stop" } else { "Send reply" },
+                if streaming { Icon::Stop } else { Icon::Right },
+                *t,
+                scale,
+                |s, tx| {
+                    if s.ai.chat.stream.streaming {
+                        s.ai.chat.stream.cancel();
+                        s.ai.chat.notice = Some("Stopped".to_owned());
+                    } else {
+                        s.ai_send_chat();
+                    }
+                    tx.focus("search", false);
+                },
+            ));
+    }
     if s.setup.is_some()
         || s.local.mode.is_some()
         || s.local.form.is_some()
         || s.local.clipboard_edit.is_some()
+        || s.ai.quick.launcher_mode.waiting()
     {
         input = input.read_only(true);
     }
@@ -627,14 +880,7 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
             .center()
             .child(text("{}").font(logo_style(36.0)).color(t.muted_text))
     };
-    let mut bar = row()
-        .key("header")
-        .w_full()
-        .h(HEADER_HEIGHT)
-        .px(16.0)
-        .gap(10.0)
-        .items_center()
-        .window_drag();
+    let mut bar = bar.px(16.0).window_drag();
     bar = bar.child(leading);
     if s.setup.is_none() && s.local.mode.is_none() {
         bar = bar.child(input);
@@ -782,11 +1028,26 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut Launcher, tx: &mut Tx| {
-                    s.open_quick_ai("", tx);
+                    s.open_launcher_ai(tx);
                 })
                 .child(text("Ask AI").font(sans(12.0, 500.0)).color(t.muted_text))
                 .child(keycap("Tab", *t).fill(CLEAR)),
         );
+    }
+    if s.ai.quick.launcher_mode.shows_frame() && !s.ai.quick.launcher_mode.waiting() {
+        bar = bar
+            .child(launcher_ai_attachments(*t, scale))
+            .children(launcher_ai_attachment_count(s, t))
+            .child(icon_button(
+                "ai-send",
+                "Send",
+                Icon::Right,
+                *t,
+                scale,
+                |s, tx| {
+                    s.ai_send_quick(tx);
+                },
+            ));
     }
     bar = bar.child(icon_button(
         "header-settings",
@@ -798,6 +1059,31 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
     ));
     let _ = insets;
     bar
+}
+
+fn launcher_ai_attachments(t: Theme, scale: f32) -> El {
+    icon_button(
+        "ai-frame-attachments",
+        "Attachments",
+        Icon::Plus,
+        t,
+        scale,
+        |s, tx| {
+            s.ai.chat.menu = None;
+            crate::ai::toggle_quick_menu(s, Some(crate::ai::QuickMenu::Plus));
+            tx.focus("search", false);
+        },
+    )
+    .help("")
+}
+
+fn launcher_ai_attachment_count(s: &Launcher, t: &Theme) -> Option<El> {
+    let count = s.ai.quick.attachments.len();
+    (count > 0).then(|| {
+        text(format!("{count} attached"))
+            .font(sans(11.5, 500.0))
+            .color(t.muted_text)
+    })
 }
 
 fn root_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
