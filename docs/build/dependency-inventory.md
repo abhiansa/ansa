@@ -6,14 +6,14 @@ This file is generated from `Cargo.lock`, `cargo metadata --locked --offline`
 and `scripts/dependencies/review-status.toml`. It is a build/tooling artifact,
 not a legal review or a claim that every locked package is used on every OS.
 
-- Cargo.lock SHA-256 (LF-normalized): `22323e53dda86af844299e3653075f491cbd77f8a28dd0c2f9bf1b6e2364f42c`
+- Cargo.lock SHA-256 (LF-normalized): `45cd0c2432177ba072da0cecad57443af072a51b575ae88f829b73617cd3dee9`
 - Lock identity normalizes CRLF pairs to LF only; lone CR, UTF-8 and all
   other bytes are preserved. Registry artifact checksums below are raw.
 - Lockfile format: v3
-- Packages: **412** (23 first-party workspace, 389 third-party)
-- License declared: **412**; license unknown: **0**
-- SPDX expression emitted: **396**; `NOASSERTION`: **16** (allowlist/legacy limitation, not an invalid-license judgment)
-- Review status: **23 reviewed, 389 unreviewed**
+- Packages: **431** (24 first-party workspace, 407 third-party)
+- License declared: **431**; license unknown: **0**
+- SPDX expression emitted: **413**; `NOASSERTION`: **18** (allowlist/legacy limitation, not an invalid-license judgment)
+- Review status: **24 reviewed, 407 unreviewed**
 - Review policy: first-party workspace members with a declared license are
   marked reviewed for that manifest declaration; this is not a legal review.
   Third-party packages remain unreviewed unless explicitly recorded in
@@ -25,44 +25,47 @@ Package membership was filtered with `cargo metadata --filter-platform` for
 the host triples used by CI: `x86_64-pc-windows-msvc`,
 `x86_64-apple-darwin`, `aarch64-apple-darwin` and
 `x86_64-unknown-linux-gnu`. A package with no listed platform is still in
-`Cargo.lock` but was not observed for those filters (34 packages).
+`Cargo.lock` but was not observed for those filters (36 packages).
 This is not a cross-platform build claim, and it excludes system/native
 libraries, Rust toolchain components, GitHub Actions, and the excluded
 `experiments/` workspace.
 
 | Filter | Packages observed |
 |---|---:|
-| linux | 347 |
-| macos | 277 |
-| windows | 290 |
+| linux | 361 |
+| macos | 290 |
+| windows | 304 |
 
 ## License expressions
 
 | Declared license | Packages |
 |---|---:|
-| MIT OR Apache-2.0 | 180 |
-| MIT | 100 |
+| MIT OR Apache-2.0 | 186 |
+| MIT | 102 |
 | Apache-2.0 OR MIT | 33 |
-| Apache-2.0 | 25 |
+| Apache-2.0 | 26 |
 | Unicode-3.0 | 18 |
 | MIT/Apache-2.0 | 12 |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 8 |
-| Zlib OR Apache-2.0 OR MIT | 5 |
+| Zlib OR Apache-2.0 OR MIT | 6 |
+| Unlicense OR MIT | 5 |
+| ISC | 4 |
 | MIT OR Apache-2.0 OR Zlib | 4 |
 | Apache-2.0 OR ISC OR MIT | 3 |
-| Unlicense OR MIT | 3 |
+| (MIT OR Apache-2.0) AND Unicode-3.0 | 2 |
 | BSD-2-Clause OR Apache-2.0 OR MIT | 2 |
 | BSD-3-Clause OR Apache-2.0 | 2 |
 | CDLA-Permissive-2.0 | 2 |
-| ISC | 2 |
 | MIT OR Zlib OR Apache-2.0 | 2 |
+| Unlicense/MIT | 2 |
 | Zlib | 2 |
-| (MIT OR Apache-2.0) AND Unicode-3.0 | 1 |
 | 0BSD OR MIT OR Apache-2.0 | 1 |
 | Apache-2.0 / MIT | 1 |
 | Apache-2.0 AND ISC | 1 |
 | Apache-2.0 OR BSL-1.0 | 1 |
 | BSD-3-Clause | 1 |
+| BSL-1.0 | 1 |
+| CC0-1.0 | 1 |
 | MIT AND BSD-3-Clause | 1 |
 | MIT AND BSD-3-Clause AND OFL-1.1 | 1 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 1 |
@@ -77,6 +80,7 @@ legacy forms are not normalised into a different SPDX expression.
 | adler2 | 2.0.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa | 0BSD OR MIT OR Apache-2.0 | unreviewed |
 | aead | 0.5.2 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | d122413f284cf2d62fb1b7db97e02edb8cda96d769b16e443a4f6195e35662b0 | MIT OR Apache-2.0 | unreviewed |
 | aes | 0.9.4 | linux | registry+https://github.com/rust-lang/crates.io-index | fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1 | MIT OR Apache-2.0 | unreviewed |
+| aho-corasick | 1.1.5 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba | Unlicense OR MIT | unreviewed |
 | ansa-ai | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-alpha | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-camera | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
@@ -88,6 +92,7 @@ legacy forms are not normalised into a different SPDX expression.
 | ansa-domain | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-emoji | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-extensions | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
+| ansa-file-search | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-onboarding | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-platform-api | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
 | ansa-platform-windows | 0.1.0 | windows, macos, linux | workspace path | none | Apache-2.0 | reviewed |
@@ -124,6 +129,7 @@ legacy forms are not normalised into a different SPDX expression.
 | block-padding | 0.4.2 | linux | registry+https://github.com/rust-lang/crates.io-index | 710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b | MIT OR Apache-2.0 | unreviewed |
 | block2 | 0.6.2 | macos | registry+https://github.com/rust-lang/crates.io-index | cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5 | MIT | unreviewed |
 | blocking | 1.7.0 | linux | registry+https://github.com/rust-lang/crates.io-index | a70e4329df6cb94385eed412ec92375c3cdd8a6e502493d1229b6414e4036dfa | Apache-2.0 OR MIT | unreviewed |
+| bstr | 1.14.0 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214 | MIT OR Apache-2.0 | unreviewed |
 | bumpalo | 3.20.3 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 72f5acc6cb2ba439de613abc23857ec3d78374d8ed5ac84e9d11336e87da8649 | MIT OR Apache-2.0 | unreviewed |
 | bytemuck | 1.25.2 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797 | Zlib OR Apache-2.0 OR MIT | unreviewed |
 | byteorder-lite | 0.1.0 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495 | Unlicense OR MIT | unreviewed |
@@ -190,6 +196,7 @@ legacy forms are not normalised into a different SPDX expression.
 | getrandom | 0.2.17 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0 | MIT OR Apache-2.0 | unreviewed |
 | getrandom | 0.4.3 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099 | MIT OR Apache-2.0 | unreviewed |
 | gif | 0.14.2 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | ee8cfcc411d9adbbaba82fb72661cc1bcca13e8bba98b364e62b2dba8f960159 | MIT OR Apache-2.0 | unreviewed |
+| globset | 0.4.22 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 71217a07f20b48b4938c14203b77b610f8a7fa6762c3f75394a10c5f31e5aee0 | Unlicense OR MIT | unreviewed |
 | h2 | 0.4.21 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8 | MIT | unreviewed |
 | half | 2.7.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 6ea2d84b969582b4b1864a92dc5d27cd2b77b622a8d79306834f1be5ba20d84b | MIT OR Apache-2.0 | unreviewed |
 | hashbrown | 0.15.5 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1 | MIT OR Apache-2.0 | unreviewed |
@@ -219,11 +226,15 @@ legacy forms are not normalised into a different SPDX expression.
 | image | 0.25.10 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104 | MIT OR Apache-2.0 | unreviewed |
 | image-webp | 0.2.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3 | MIT OR Apache-2.0 | unreviewed |
 | indexmap | 2.14.2 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855 | Apache-2.0 OR MIT | unreviewed |
+| inotify | 0.11.5 | linux | registry+https://github.com/rust-lang/crates.io-index | 4cc00ea907cab49550b7da656f80ebb97be1b997d931fbcd28d39734e17ce592 | ISC | unreviewed |
+| inotify-sys | 0.1.8 | linux | registry+https://github.com/rust-lang/crates.io-index | c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d | ISC | unreviewed |
 | inout | 0.1.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01 | MIT OR Apache-2.0 | unreviewed |
 | inout | 0.2.6 | linux | registry+https://github.com/rust-lang/crates.io-index | 3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9 | MIT OR Apache-2.0 | unreviewed |
 | ipnet | 2.12.3 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433 | MIT OR Apache-2.0 | unreviewed |
 | itoa | 1.0.19 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4 | MIT OR Apache-2.0 | unreviewed |
 | js-sys | 0.3.107 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | 8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a | MIT OR Apache-2.0 | unreviewed |
+| kqueue | 1.2.1 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | 8d763e5b24120b4ddf50de6c92308156765aabfbbccebf401da7cff2d70a41ea | MIT | unreviewed |
+| kqueue-sys | 1.1.2 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | 07293a4e297ac234359b510362495713f75ea345d5307140414f20c69ffeb087 | MIT | unreviewed |
 | leb128fmt | 0.1.0 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2 | MIT OR Apache-2.0 | unreviewed |
 | libc | 0.2.191 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a | MIT OR Apache-2.0 | unreviewed |
 | libm | 0.2.16 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981 | MIT | unreviewed |
@@ -239,6 +250,8 @@ legacy forms are not normalised into a different SPDX expression.
 | miniz_oxide | 0.9.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c | MIT OR Zlib OR Apache-2.0 | unreviewed |
 | mio | 1.2.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 1788edb87fdc09c7e26304471e2f5be8cdefb1b6930d6e3985fc02ff53bf86ee | MIT | unreviewed |
 | moxcms | 0.8.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b | BSD-3-Clause OR Apache-2.0 | unreviewed |
+| notify | 9.0.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | e881f5cf1b314c98756a76a7e169f7108228ab74654c749b1c7bcf9127ce257f | CC0-1.0 | unreviewed |
+| notify-types | 2.3.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | cbd044e85df3d939d8e32a1c35a3b737c7d0a4eeb7acd737bd207644e00f4e5f | MIT OR Apache-2.0 | unreviewed |
 | num | 0.4.3 | linux | registry+https://github.com/rust-lang/crates.io-index | 35bd024e8b2ff75562e5f34e7f4905839deb4b22955ef5e73d2fea1b9813cb23 | MIT OR Apache-2.0 | unreviewed |
 | num-bigint | 0.4.8 | linux | registry+https://github.com/rust-lang/crates.io-index | c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367 | MIT OR Apache-2.0 | unreviewed |
 | num-complex | 0.4.6 | linux | registry+https://github.com/rust-lang/crates.io-index | 73f88a1307638156682bada9d7604135552957b7818057dcef22705b4d509495 | MIT OR Apache-2.0 | unreviewed |
@@ -250,6 +263,7 @@ legacy forms are not normalised into a different SPDX expression.
 | objc2 | 0.6.5 | macos | registry+https://github.com/rust-lang/crates.io-index | 08849bbd4767dfae9457696856ae1c84fe4e0281bbe4a7abff2d0e06fb7981f8 | MIT | unreviewed |
 | objc2-app-kit | 0.3.2 | macos | registry+https://github.com/rust-lang/crates.io-index | d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c | Zlib OR Apache-2.0 OR MIT | unreviewed |
 | objc2-core-foundation | 0.3.2 | macos | registry+https://github.com/rust-lang/crates.io-index | 2a180dd8642fa45cdb7dd721cd4c11b1cadd4929ce112ebd8b9f5803cc79d536 | Zlib OR Apache-2.0 OR MIT | unreviewed |
+| objc2-core-services | 0.3.2 | macos | registry+https://github.com/rust-lang/crates.io-index | 583300ad934cba24ff5292aee751ecc070f7ca6b39a574cc21b7b5e588e06a0b | Zlib OR Apache-2.0 OR MIT | unreviewed |
 | objc2-encode | 4.1.0 | macos | registry+https://github.com/rust-lang/crates.io-index | ef25abbcd74fb2609453eb695bd2f860d389e457f67dc17cafc8b8cbc89d0c33 | MIT | unreviewed |
 | objc2-foundation | 0.3.2 | macos | registry+https://github.com/rust-lang/crates.io-index | e3e0adef53c21f888deb4fa59fc59f7eb17404926ee8a6f59f5df0fd7f9f3272 | MIT | unreviewed |
 | once_cell | 1.21.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50 | MIT OR Apache-2.0 | unreviewed |
@@ -283,6 +297,8 @@ legacy forms are not normalised into a different SPDX expression.
 | rand_core | 0.6.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c | MIT OR Apache-2.0 | unreviewed |
 | rand_pcg | 0.10.3 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df | MIT OR Apache-2.0 | unreviewed |
 | raw-window-handle | 0.6.2 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539 | MIT OR Apache-2.0 OR Zlib | unreviewed |
+| regex-automata | 0.4.19 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158 | MIT OR Apache-2.0 | unreviewed |
+| regex-syntax | 0.8.12 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6 | MIT OR Apache-2.0 | unreviewed |
 | ring | 0.17.14 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7 | Apache-2.0 AND ISC | unreviewed |
 | rune | 0.0.1 | windows, macos, linux | git+https://github.com/anomalyco/rune?rev=c3314099dc5e96f3fcc1f83e9163c0e3e932f14a#c3314099dc5e96f3fcc1f83e9163c0e3e932f14a | none | MIT | unreviewed |
 | rune-a11y | 0.0.1 | windows, macos, linux | git+https://github.com/anomalyco/rune?rev=c3314099dc5e96f3fcc1f83e9163c0e3e932f14a#c3314099dc5e96f3fcc1f83e9163c0e3e932f14a | none | MIT | unreviewed |
@@ -339,6 +355,7 @@ legacy forms are not normalised into a different SPDX expression.
 | rustls-webpki | 0.103.17 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5 | ISC | unreviewed |
 | rustversion | 1.0.23 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f | MIT OR Apache-2.0 | unreviewed |
 | ryu | 1.0.23 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f | Apache-2.0 OR BSL-1.0 | unreviewed |
+| same-file | 1.0.6 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502 | Unlicense/MIT | unreviewed |
 | secret-service | 5.2.0 | linux | registry+https://github.com/rust-lang/crates.io-index | 5107b24b91445dd2aa449a258a1807b63240942157292354dc5bfdbeb8bc6db8 | MIT OR Apache-2.0 | unreviewed |
 | security-framework-sys | 2.17.0 | macos | registry+https://github.com/rust-lang/crates.io-index | 6ce2691df843ecc5d231c0b14ece2acc3efb62c0a398c7e1d875f3983ce020e3 | MIT OR Apache-2.0 | unreviewed |
 | serde | 1.0.229 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba | MIT OR Apache-2.0 | unreviewed |
@@ -388,6 +405,7 @@ legacy forms are not normalised into a different SPDX expression.
 | typenum | 1.20.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20 | MIT OR Apache-2.0 | unreviewed |
 | uds_windows | 1.2.1 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e | MIT | unreviewed |
 | unicode-ident | 1.0.27 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563 | (MIT OR Apache-2.0) AND Unicode-3.0 | unreviewed |
+| unicode-normalization | 0.1.26 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d | (MIT OR Apache-2.0) AND Unicode-3.0 | unreviewed |
 | unicode-segmentation | 1.13.3 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8 | MIT OR Apache-2.0 | unreviewed |
 | unicode-width | 0.2.3 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557 | MIT OR Apache-2.0 | unreviewed |
 | universal-hash | 0.5.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea | MIT OR Apache-2.0 | unreviewed |
@@ -398,6 +416,7 @@ legacy forms are not normalised into a different SPDX expression.
 | uuid | 1.29.2 | linux | registry+https://github.com/rust-lang/crates.io-index | bed99139f7dac9b5cfe5f17be4d66dc7079a34dee1d74bcc77217119240e267c | Apache-2.0 OR MIT | unreviewed |
 | vcpkg | 0.2.15 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426 | MIT/Apache-2.0 | unreviewed |
 | version_check | 0.9.5 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a | MIT/Apache-2.0 | unreviewed |
+| walkdir | 2.5.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403 | Unlicense/MIT | unreviewed |
 | want | 0.3.2 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | ec4cdd0dd910afe868b7ef477227d8d538b46b3075031afee8a9f2acb0a2ed0b | MIT | unreviewed |
 | wasi | 0.11.1+wasi-snapshot-preview1 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | unreviewed |
 | wasm-bindgen | 0.2.130 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c | MIT OR Apache-2.0 | unreviewed |
@@ -433,12 +452,14 @@ legacy forms are not normalised into a different SPDX expression.
 | windows-implement | 0.60.2 | windows | registry+https://github.com/rust-lang/crates.io-index | 053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf | MIT OR Apache-2.0 | unreviewed |
 | windows-interface | 0.59.3 | windows | registry+https://github.com/rust-lang/crates.io-index | 3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358 | MIT OR Apache-2.0 | unreviewed |
 | windows-link | 0.1.3 | windows | registry+https://github.com/rust-lang/crates.io-index | 5e6ad25900d524eaabdbbb96d20b4311e1e7ae1699af4fb28c17ae66c80d798a | MIT OR Apache-2.0 | unreviewed |
+| windows-link | 0.101.0 | windows | registry+https://github.com/rust-lang/crates.io-index | f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4 | MIT OR Apache-2.0 | unreviewed |
 | windows-link | 0.2.1 | windows | registry+https://github.com/rust-lang/crates.io-index | f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5 | MIT OR Apache-2.0 | unreviewed |
 | windows-numerics | 0.2.0 | windows | registry+https://github.com/rust-lang/crates.io-index | 9150af68066c4c5c07ddc0ce30421554771e528bde427614c61038bc2c92c2b1 | MIT OR Apache-2.0 | unreviewed |
 | windows-registry | 0.4.0 | windows | registry+https://github.com/rust-lang/crates.io-index | 4286ad90ddb45071efd1a66dfa43eb02dd0dfbae1545ad6cc3c51cf34d7e8ba3 | MIT OR Apache-2.0 | unreviewed |
 | windows-result | 0.3.4 | windows | registry+https://github.com/rust-lang/crates.io-index | 56f42bd332cc6c8eac5af113fc0c1fd6a8fd2aa08a0119358686e5160d0586c6 | MIT OR Apache-2.0 | unreviewed |
 | windows-strings | 0.3.1 | windows | registry+https://github.com/rust-lang/crates.io-index | 87fa48cc5d406560701792be122a10132491cff9d0aeb23583cc2dcafc847319 | MIT OR Apache-2.0 | unreviewed |
 | windows-strings | 0.4.2 | windows | registry+https://github.com/rust-lang/crates.io-index | 56e6c93f3a0c3b36176cb1327a4958a0353d5d166c2a35cb268ace15e91d3b57 | MIT OR Apache-2.0 | unreviewed |
+| windows-sys | 0.101.0 | windows | registry+https://github.com/rust-lang/crates.io-index | eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c | MIT OR Apache-2.0 | unreviewed |
 | windows-sys | 0.52.0 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | 282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d | MIT OR Apache-2.0 | unreviewed |
 | windows-sys | 0.61.2 | windows | registry+https://github.com/rust-lang/crates.io-index | ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc | MIT OR Apache-2.0 | unreviewed |
 | windows-targets | 0.52.6 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | 9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973 | MIT OR Apache-2.0 | unreviewed |
@@ -464,6 +485,7 @@ legacy forms are not normalised into a different SPDX expression.
 | writeable | 0.6.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc | Unicode-3.0 | unreviewed |
 | x11rb | 0.13.2 | linux | registry+https://github.com/rust-lang/crates.io-index | 9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414 | MIT OR Apache-2.0 | unreviewed |
 | x11rb-protocol | 0.13.2 | linux | registry+https://github.com/rust-lang/crates.io-index | ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd | MIT OR Apache-2.0 | unreviewed |
+| xxhash-rust | 0.8.21 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5 | BSL-1.0 | unreviewed |
 | yoke | 0.8.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 417ef3fcf6c300b7dbd25c85531a746931c02ad536f3cf4786ed1e88223340b3 | Unicode-3.0 | unreviewed |
 | yoke-derive | 0.8.4 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71 | Unicode-3.0 | unreviewed |
 | zbus | 5.19.0 | linux | registry+https://github.com/rust-lang/crates.io-index | 5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907 | MIT | unreviewed |

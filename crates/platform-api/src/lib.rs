@@ -30,7 +30,9 @@ pub mod insertion;
 pub mod selection;
 pub mod window;
 
+mod data_dir;
 mod opener;
+pub use data_dir::{default_data_dir, resolve_data_dir, DATA_DIR_ENV};
 pub use opener::{NativeOpenerProbe, OpenerCapabilities};
 
 #[cfg(any(target_os = "macos", target_os = "linux", test))]

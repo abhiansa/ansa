@@ -53,6 +53,7 @@ fn help_lists_alpha_commands() {
         "open",
         "doctor",
         "emoji",
+        "files",
         "quicklink",
         "storage",
         "onboard",
@@ -60,6 +61,46 @@ fn help_lists_alpha_commands() {
     ] {
         assert!(text.contains(command), "help is missing {command}");
     }
+}
+
+#[test]
+fn files_search_reads_the_cached_index_in_a_separate_invocation() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("selected root");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("Quarterly Invoice.xlsx"), []).unwrap();
+    fs::write(root.join("Quarterly Invoice.txt"), []).unwrap();
+    let profile = fixture.path().join("profile");
+    let data_dir = profile.to_str().unwrap();
+    let build = ansa(&[
+        "files",
+        "index",
+        root.to_str().unwrap(),
+        "--data-dir",
+        data_dir,
+    ]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let hits = ansa(&[
+        "files",
+        "search",
+        "invoice",
+        "--ext",
+        "xlsx",
+        "--data-dir",
+        data_dir,
+    ]);
+    assert!(
+        hits.status.success(),
+        "{}",
+        String::from_utf8_lossy(&hits.stderr)
+    );
+    let text = stdout(&hits);
+    assert!(text.trim().ends_with("Quarterly Invoice.xlsx"));
+    assert_eq!(text.lines().count(), 1);
 }
 
 #[test]

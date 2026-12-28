@@ -91,6 +91,32 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-aho-corasick-1.1.5-ff5b64c466",
+      "name": "aho-corasick",
+      "versionInfo": "1.1.5",
+      "downloadLocation": "https://crates.io/api/v1/crates/aho-corasick/1.1.5/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Unlicense OR MIT",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: Unlicense OR MIT",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/aho-corasick@1.1.5"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-ansa-ai-0.1.0-8d8f1e1db2",
       "name": "ansa-ai",
       "versionInfo": "0.1.0",
@@ -307,6 +333,26 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/ansa-extensions@0.1.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2",
+      "name": "ansa-file-search",
+      "versionInfo": "0.1.0",
+      "downloadLocation": "NOASSERTION",
+      "sourceInfo": "path",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: reviewed; first-party workspace member; declared license: Apache-2.0; manifest declaration, not a legal review; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: path; License verbatim: Apache-2.0",
+      "comment": "Review status: reviewed; platform scope: declared-ci-target",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/ansa-file-search@0.1.0"
         }
       ]
     },
@@ -1171,6 +1217,32 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/blocking@1.7.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-bstr-1.14.0-087927ae04",
+      "name": "bstr",
+      "versionInfo": "1.14.0",
+      "downloadLocation": "https://crates.io/api/v1/crates/bstr/1.14.0/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/bstr@1.14.0"
         }
       ]
     },
@@ -2891,6 +2963,32 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-globset-0.4.22-937cda46ce",
+      "name": "globset",
+      "versionInfo": "0.4.22",
+      "downloadLocation": "https://crates.io/api/v1/crates/globset/0.4.22/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Unlicense OR MIT",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: Unlicense OR MIT",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "71217a07f20b48b4938c14203b77b610f8a7fa6762c3f75394a10c5f31e5aee0"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/globset@0.4.22"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-h2-0.4.21-cb4de9de05",
       "name": "h2",
       "versionInfo": "0.4.21",
@@ -3645,6 +3743,58 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-inotify-0.11.5-8ef1cf9863",
+      "name": "inotify",
+      "versionInfo": "0.11.5",
+      "downloadLocation": "https://crates.io/api/v1/crates/inotify/0.11.5/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "ISC",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: ISC",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4cc00ea907cab49550b7da656f80ebb97be1b997d931fbcd28d39734e17ce592"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/inotify@0.11.5"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-inotify-sys-0.1.8-aee8d68154",
+      "name": "inotify-sys",
+      "versionInfo": "0.1.8",
+      "downloadLocation": "https://crates.io/api/v1/crates/inotify-sys/0.1.8/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "ISC",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: ISC",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/inotify-sys@0.1.8"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-inout-0.1.4-ca5352fc76",
       "name": "inout",
       "versionInfo": "0.1.4",
@@ -3771,6 +3921,58 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/js-sys@0.3.107"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-kqueue-1.2.1-bad318ea75",
+      "name": "kqueue",
+      "versionInfo": "1.2.1",
+      "downloadLocation": "https://crates.io/api/v1/crates/kqueue/1.2.1/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: locked-but-not-in-declared-ci-target; Platforms: none; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT",
+      "comment": "Review status: unreviewed; platform scope: locked-but-not-in-declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "8d763e5b24120b4ddf50de6c92308156765aabfbbccebf401da7cff2d70a41ea"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/kqueue@1.2.1"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-kqueue-sys-1.1.2-464ba89611",
+      "name": "kqueue-sys",
+      "versionInfo": "1.1.2",
+      "downloadLocation": "https://crates.io/api/v1/crates/kqueue-sys/1.1.2/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: locked-but-not-in-declared-ci-target; Platforms: none; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT",
+      "comment": "Review status: unreviewed; platform scope: locked-but-not-in-declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "07293a4e297ac234359b510362495713f75ea345d5307140414f20c69ffeb087"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/kqueue-sys@1.1.2"
         }
       ]
     },
@@ -4165,6 +4367,58 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "name": "notify",
+      "versionInfo": "9.0.1",
+      "downloadLocation": "https://crates.io/api/v1/crates/notify/9.0.1/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "CC0-1.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: CC0-1.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "e881f5cf1b314c98756a76a7e169f7108228ab74654c749b1c7bcf9127ce257f"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/notify@9.0.1"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-notify-types-2.3.1-3ecadf59ce",
+      "name": "notify-types",
+      "versionInfo": "2.3.1",
+      "downloadLocation": "https://crates.io/api/v1/crates/notify-types/2.3.1/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "cbd044e85df3d939d8e32a1c35a3b737c7d0a4eeb7acd737bd207644e00f4e5f"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/notify-types@2.3.1"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-num-0.4.3-5a2ee92cb1",
       "name": "num",
       "versionInfo": "0.4.3",
@@ -4447,6 +4701,32 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/objc2-core-foundation@0.3.2"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-objc2-core-services-0.3.2-4eb0ef4ae3",
+      "name": "objc2-core-services",
+      "versionInfo": "0.3.2",
+      "downloadLocation": "https://crates.io/api/v1/crates/objc2-core-services/0.3.2/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Zlib OR Apache-2.0 OR MIT",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: macos; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: Zlib OR Apache-2.0 OR MIT",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "583300ad934cba24ff5292aee751ecc070f7ca6b39a574cc21b7b5e588e06a0b"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/objc2-core-services@0.3.2"
         }
       ]
     },
@@ -5299,6 +5579,58 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/raw-window-handle@0.6.2"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-regex-automata-0.4.19-de1f11450d",
+      "name": "regex-automata",
+      "versionInfo": "0.4.19",
+      "downloadLocation": "https://crates.io/api/v1/crates/regex-automata/0.4.19/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/regex-automata@0.4.19"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-regex-syntax-0.8.12-d5a29befb8",
+      "name": "regex-syntax",
+      "versionInfo": "0.8.12",
+      "downloadLocation": "https://crates.io/api/v1/crates/regex-syntax/0.8.12/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/regex-syntax@0.8.12"
         }
       ]
     },
@@ -6479,6 +6811,32 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/ryu@1.0.23"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-same-file-1.0.6-687fbbb24f",
+      "name": "same-file",
+      "versionInfo": "1.0.6",
+      "downloadLocation": "https://crates.io/api/v1/crates/same-file/1.0.6/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: Unlicense/MIT; Declared string was not emitted as an SPDX expression; no normalisation performed.",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/same-file@1.0.6"
         }
       ]
     },
@@ -7757,6 +8115,32 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-unicode-normalization-0.1.26-207eb608ef",
+      "name": "unicode-normalization",
+      "versionInfo": "0.1.26",
+      "downloadLocation": "https://crates.io/api/v1/crates/unicode-normalization/0.1.26/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: (MIT OR Apache-2.0) AND Unicode-3.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/unicode-normalization@0.1.26"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-unicode-segmentation-1.13.3-9237bdaceb",
       "name": "unicode-segmentation",
       "versionInfo": "1.13.3",
@@ -8013,6 +8397,32 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/version_check@0.9.5"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-walkdir-2.5.1-a6d57968de",
+      "name": "walkdir",
+      "versionInfo": "2.5.1",
+      "downloadLocation": "https://crates.io/api/v1/crates/walkdir/2.5.1/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: Unlicense/MIT; Declared string was not emitted as an SPDX expression; no normalisation performed.",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/walkdir@2.5.1"
         }
       ]
     },
@@ -8927,6 +9337,32 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-windows-link-0.101.0-981b745d6d",
+      "name": "windows-link",
+      "versionInfo": "0.101.0",
+      "downloadLocation": "https://crates.io/api/v1/crates/windows-link/0.101.0/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/windows-link@0.101.0"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-windows-link-0.2.1-b6566bff6b",
       "name": "windows-link",
       "versionInfo": "0.2.1",
@@ -9079,6 +9515,32 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/windows-strings@0.4.2"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-windows-sys-0.101.0-ff1b6e56a1",
+      "name": "windows-sys",
+      "versionInfo": "0.101.0",
+      "downloadLocation": "https://crates.io/api/v1/crates/windows-sys/0.101.0/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/windows-sys@0.101.0"
         }
       ]
     },
@@ -9733,6 +10195,32 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-xxhash-rust-0.8.21-d637697a17",
+      "name": "xxhash-rust",
+      "versionInfo": "0.8.21",
+      "downloadLocation": "https://crates.io/api/v1/crates/xxhash-rust/0.8.21/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSL-1.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: BSL-1.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/xxhash-rust@0.8.21"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-yoke-0.8.4-bd0ccf71ca",
       "name": "yoke",
       "versionInfo": "0.8.4",
@@ -10324,6 +10812,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-aho-corasick-1.1.5-ff5b64c466"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-ansa-ai-0.1.0-8d8f1e1db2"
     },
     {
@@ -10375,6 +10868,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-ansa-extensions-0.1.0-ff33679943"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -10555,6 +11053,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-blocking-1.7.0-93ceb1b21a"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-bstr-1.14.0-087927ae04"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -10889,6 +11392,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-globset-0.4.22-937cda46ce"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-h2-0.4.21-cb4de9de05"
     },
     {
@@ -11034,6 +11542,16 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-inotify-0.11.5-8ef1cf9863"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-inotify-sys-0.1.8-aee8d68154"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-inout-0.1.4-ca5352fc76"
     },
     {
@@ -11055,6 +11573,16 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-js-sys-0.3.107-6198a4ead8"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-kqueue-1.2.1-bad318ea75"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-kqueue-sys-1.1.2-464ba89611"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -11134,6 +11662,16 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-notify-9.0.1-5018291669"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-notify-types-2.3.1-3ecadf59ce"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-num-0.4.3-5a2ee92cb1"
     },
     {
@@ -11185,6 +11723,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-objc2-core-foundation-0.3.2-b4b187d37d"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-objc2-core-services-0.3.2-4eb0ef4ae3"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -11350,6 +11893,16 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-raw-window-handle-0.6.2-f01b69beae"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-regex-automata-0.4.19-de1f11450d"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-regex-syntax-0.8.12-d5a29befb8"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -11634,6 +12187,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-same-file-1.0.6-687fbbb24f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-secret-service-5.2.0-86fe52a42d"
     },
     {
@@ -11879,6 +12437,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-unicode-normalization-0.1.26-207eb608ef"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-unicode-segmentation-1.13.3-9237bdaceb"
     },
     {
@@ -11925,6 +12488,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-version-check-0.9.5-ee0227940e"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-walkdir-2.5.1-a6d57968de"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -12104,6 +12672,11 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-windows-link-0.101.0-981b745d6d"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-windows-link-0.2.1-b6566bff6b"
     },
     {
@@ -12130,6 +12703,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-windows-strings-0.4.2-04df3543bf"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-windows-sys-0.101.0-ff1b6e56a1"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -12255,6 +12833,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-x11rb-protocol-0.13.2-87eea0cf01"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-xxhash-rust-0.8.21-d637697a17"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -12390,6 +12973,11 @@
       "spdxElementId": "SPDXRef-Package-aes-0.9.4-d0b014a519",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cpufeatures-0.3.1-195fefdb5d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-aho-corasick-1.1.5-ff5b64c466",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-memchr-2.8.3-93761cd586"
     },
     {
       "spdxElementId": "SPDXRef-Package-ansa-ai-0.1.0-8d8f1e1db2",
@@ -12599,7 +13187,17 @@
     {
       "spdxElementId": "SPDXRef-Package-ansa-cli-0.1.0-e819c27072",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-cli-0.1.0-e819c27072",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ansa-onboarding-0.1.0-820a98a635"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-cli-0.1.0-e819c27072",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-ansa-platform-api-0.1.0-217b8f54b1"
     },
     {
       "spdxElementId": "SPDXRef-Package-ansa-cli-0.1.0-e819c27072",
@@ -12795,6 +13393,31 @@
       "spdxElementId": "SPDXRef-Package-ansa-extensions-0.1.0-ff33679943",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wasmi-2.0.6-d0de0876a1"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-globset-0.4.22-937cda46ce"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-notify-9.0.1-5018291669"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-rusqlite-0.34.0-4ef82a0360"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-tempfile-3.27.0-fad2b121c1"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-unicode-normalization-0.1.26-207eb608ef"
     },
     {
       "spdxElementId": "SPDXRef-Package-ansa-onboarding-0.1.0-820a98a635",
@@ -13587,6 +14210,16 @@
       "relatedSpdxElement": "SPDXRef-Package-piper-0.2.5-c60847cce6"
     },
     {
+      "spdxElementId": "SPDXRef-Package-bstr-1.14.0-087927ae04",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-memchr-2.8.3-93761cd586"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-bstr-1.14.0-087927ae04",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-serde-core-1.0.229-5e8ee54a23"
+    },
+    {
       "spdxElementId": "SPDXRef-Package-cbc-0.2.1-c3fa271663",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-cipher-0.5.2-cdd6760716"
@@ -14065,6 +14698,31 @@
       "spdxElementId": "SPDXRef-Package-gif-0.14.2-92b362508e",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-weezl-0.1.12-1ed3f88b7c"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-globset-0.4.22-937cda46ce",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-aho-corasick-1.1.5-ff5b64c466"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-globset-0.4.22-937cda46ce",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-bstr-1.14.0-087927ae04"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-globset-0.4.22-937cda46ce",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-log-0.4.35-9120fe7d73"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-globset-0.4.22-937cda46ce",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-regex-automata-0.4.19-de1f11450d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-globset-0.4.22-937cda46ce",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-regex-syntax-0.8.12-d5a29befb8"
     },
     {
       "spdxElementId": "SPDXRef-Package-h2-0.4.21-cb4de9de05",
@@ -14637,6 +15295,26 @@
       "relatedSpdxElement": "SPDXRef-Package-hashbrown-0.17.1-9e585571f6"
     },
     {
+      "spdxElementId": "SPDXRef-Package-inotify-0.11.5-8ef1cf9863",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-bitflags-2.13.2-7d2573190d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-inotify-0.11.5-8ef1cf9863",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-inotify-sys-0.1.8-aee8d68154"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-inotify-0.11.5-8ef1cf9863",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-inotify-sys-0.1.8-aee8d68154",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
+    },
+    {
       "spdxElementId": "SPDXRef-Package-inout-0.1.4-ca5352fc76",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-generic-array-0.14.7-d72eaf5d87"
@@ -14665,6 +15343,26 @@
       "spdxElementId": "SPDXRef-Package-js-sys-0.3.107-6198a4ead8",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wasm-bindgen-0.2.130-18153459ad"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-kqueue-1.2.1-bad318ea75",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-kqueue-sys-1.1.2-464ba89611"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-kqueue-1.2.1-bad318ea75",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-kqueue-sys-1.1.2-464ba89611",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-bitflags-2.13.2-7d2573190d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-kqueue-sys-1.1.2-464ba89611",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
     },
     {
       "spdxElementId": "SPDXRef-Package-libsqlite3-sys-0.32.0-b8bf8d1f2b",
@@ -14714,6 +15412,11 @@
     {
       "spdxElementId": "SPDXRef-Package-mio-1.2.4-732764afc9",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-log-0.4.35-9120fe7d73"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-mio-1.2.4-732764afc9",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wasi-0.11.1-wasi-snapshot-preview1-46699efb4d"
     },
     {
@@ -14730,6 +15433,71 @@
       "spdxElementId": "SPDXRef-Package-moxcms-0.8.1-dd042ccec6",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-pxfm-0.1.30-f2bab4da9c"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-bitflags-2.13.2-7d2573190d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-inotify-0.11.5-8ef1cf9863"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-kqueue-1.2.1-bad318ea75"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-log-0.4.35-9120fe7d73"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-mio-1.2.4-732764afc9"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-notify-types-2.3.1-3ecadf59ce"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-objc2-core-foundation-0.3.2-b4b187d37d"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-objc2-core-services-0.3.2-4eb0ef4ae3"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-walkdir-2.5.1-a6d57968de"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-windows-sys-0.101.0-ff1b6e56a1"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-9.0.1-5018291669",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-xxhash-rust-0.8.21-d637697a17"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-notify-types-2.3.1-3ecadf59ce",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-bitflags-2.13.2-7d2573190d"
     },
     {
       "spdxElementId": "SPDXRef-Package-num-0.4.3-5a2ee92cb1",
@@ -14850,6 +15618,16 @@
       "spdxElementId": "SPDXRef-Package-objc2-core-foundation-0.3.2-b4b187d37d",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-objc2-0.6.5-bed3e32158"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-objc2-core-services-0.3.2-4eb0ef4ae3",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-objc2-core-services-0.3.2-4eb0ef4ae3",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-objc2-core-foundation-0.3.2-b4b187d37d"
     },
     {
       "spdxElementId": "SPDXRef-Package-objc2-foundation-0.3.2-1f43dfc729",
@@ -15200,6 +15978,21 @@
       "spdxElementId": "SPDXRef-Package-rand-pcg-0.10.3-6691729be5",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-rand-core-0.10.1-241fd9d8b5"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-regex-automata-0.4.19-de1f11450d",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-aho-corasick-1.1.5-ff5b64c466"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-regex-automata-0.4.19-de1f11450d",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-memchr-2.8.3-93761cd586"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-regex-automata-0.4.19-de1f11450d",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-regex-syntax-0.8.12-d5a29befb8"
     },
     {
       "spdxElementId": "SPDXRef-Package-ring-0.17.14-dc95a2788f",
@@ -16507,6 +17300,11 @@
       "relatedSpdxElement": "SPDXRef-Package-untrusted-0.9.0-004635812a"
     },
     {
+      "spdxElementId": "SPDXRef-Package-same-file-1.0.6-687fbbb24f",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-winapi-util-0.1.11-86b6f42c81"
+    },
+    {
       "spdxElementId": "SPDXRef-Package-secret-service-5.2.0-86fe52a42d",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-aes-0.9.4-d0b014a519"
@@ -17082,6 +17880,11 @@
       "relatedSpdxElement": "SPDXRef-Package-windows-sys-0.61.2-0d89cb277c"
     },
     {
+      "spdxElementId": "SPDXRef-Package-unicode-normalization-0.1.26-207eb608ef",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-tinyvec-1.13.3-128c190cb8"
+    },
+    {
       "spdxElementId": "SPDXRef-Package-universal-hash-0.5.1-4259f2e182",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-crypto-common-0.1.7-07f028cdd7"
@@ -17130,6 +17933,16 @@
       "spdxElementId": "SPDXRef-Package-uuid-1.29.2-8e41907f69",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-wasm-bindgen-0.2.130-18153459ad"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-walkdir-2.5.1-a6d57968de",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-same-file-1.0.6-687fbbb24f"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-walkdir-2.5.1-a6d57968de",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-winapi-util-0.1.11-86b6f42c81"
     },
     {
       "spdxElementId": "SPDXRef-Package-want-0.3.2-b606f40c47",
@@ -17600,6 +18413,11 @@
       "spdxElementId": "SPDXRef-Package-windows-strings-0.4.2-04df3543bf",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-windows-link-0.1.3-4c985c247a"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-windows-sys-0.101.0-ff1b6e56a1",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-windows-link-0.101.0-981b745d6d"
     },
     {
       "spdxElementId": "SPDXRef-Package-windows-sys-0.52.0-920ec6a2d8",
@@ -18330,6 +19148,6 @@
       "comment": "Review statuses are explicit per package. All third-party packages are unreviewed unless review-status.toml records evidence."
     }
   ],
-  "documentNamespace": "https://ansa.invalid/spdx/cargo-lock-lf-22323e53dda86af844299e3653075f491cbd77f8a28dd0c2f9bf1b6e2364f42c-26a6df95fb0ae3c391568d3be0fda1dd41221c34d902870f9b0e0d0ecb519d6c",
-  "comment": "Cargo.lock SHA-256 (LF-normalized, CRLF pairs only): 22323e53dda86af844299e3653075f491cbd77f8a28dd0c2f9bf1b6e2364f42c. SPDX content digest: 26a6df95fb0ae3c391568d3be0fda1dd41221c34d902870f9b0e0d0ecb519d6c."
+  "documentNamespace": "https://ansa.invalid/spdx/cargo-lock-lf-45cd0c2432177ba072da0cecad57443af072a51b575ae88f829b73617cd3dee9-15e47ed34407d51c894e709dcb2a36ff6d38602fb08fabb68a60e6fd51f88c9e",
+  "comment": "Cargo.lock SHA-256 (LF-normalized, CRLF pairs only): 45cd0c2432177ba072da0cecad57443af072a51b575ae88f829b73617cd3dee9. SPDX content digest: 15e47ed34407d51c894e709dcb2a36ff6d38602fb08fabb68a60e6fd51f88c9e."
 }

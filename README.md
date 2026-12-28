@@ -228,11 +228,34 @@ Launch the desktop binary with `--demo`. Demo mode opens an isolated profile und
 <summary>What is missing right now?</summary>
 <br />
 
-Real gaps: there is no file search yet, packaged (MSIX) app switching is still open, quicklink authoring in the desktop is incomplete, and screen-reader support and physical IME behaviour are unverified. Two consecutive weeks of daily-use dogfooding, clean-machine install/upgrade evidence, code signing and auto-update are also not done. [ROADMAP.md](ROADMAP.md) lists what blocks the first stable release and what "done" means for each item.
+Real gaps: file search is available through the CLI; launcher integration is pending. Packaged (MSIX) app switching is still open, quicklink authoring in the desktop is incomplete, and screen-reader support and physical IME behaviour are unverified. Two consecutive weeks of daily-use dogfooding, clean-machine install/upgrade evidence, code signing and auto-update are also not done. [ROADMAP.md](ROADMAP.md) lists what blocks the first stable release and what "done" means for each item.
 
 </details>
 
 </details>
+
+## File Search
+
+### CLI
+
+```sh
+cargo run --release -p ansa-cli -- files index ./Documents ./Projects --exclude ./Projects/build
+cargo run --release -p ansa-cli -- files search "budget 2026" --ext xlsx
+cargo run --release -p ansa-cli -- files watch
+```
+
+Use existing directories as roots and exclusions. To cover a whole volume,
+pass its root (for example `C:\` on Windows); add other drives or Unix mount
+points as separate roots. Indexing starts only on request. The first scan
+enumerates accessible entries without reading file contents. It skips links,
+Windows reparse points, and nested Unix filesystems unless explicitly scoped.
+
+Search is case-insensitive and combines filename and full-path terms. If every
+term is shorter than three characters, search uses a filename prefix. Runs of
+`index` replace the scope; `watch` without roots resumes it, catching up on
+changes since the last run. Leave `watch` running to apply change notifications
+and use `search` in another terminal. If a watcher cannot monitor a root, it
+rescans periodically. Use `--data-dir` to keep a separate index.
 
 ## Status
 

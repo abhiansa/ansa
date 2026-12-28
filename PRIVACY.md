@@ -18,6 +18,7 @@ Windows, default location:
 | `ansa.sqlite` (plus `-wal`, `-shm`) | settings, favourites and usage counters, quicklinks, snippets, scripts, generic records |
 | `ansa.sqlite.lock`, `ansa.sqlite.lock.owner` | the single-instance lock and its owner record |
 | `cache.sqlite` | rebuildable derived data (application catalog snapshots) |
+| `file-search/` | opt-in, rebuildable index of selected roots, exclusions, filenames, paths and entry types; no file contents or query history. Outside Ansa database backups |
 | `vault/` (`vault.json`, `secrets/`) | vault metadata and sealed secret payloads |
 | `clipboard-history/` (`history.json`, `manifest.json`) | clipboard index; payloads stay sealed |
 | `icons/` | extracted 32×32 application icons, keyed by hash |

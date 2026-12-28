@@ -1,3 +1,5 @@
+mod files;
+
 use std::collections::BTreeMap;
 use std::env;
 use std::fs;
@@ -28,6 +30,7 @@ const HELP: &str = "ansa — local-first Rust launcher
   ansa open <stable-id>           Launch or switch to an application truthfully
   ansa doctor [--data-dir <dir>]  Report platform, catalog, storage and dataset status
   ansa emoji <query> [--limit N]  Search the licensed local emoji dataset
+  ansa files --help              Index and search local file and folder names
   ansa quicklink list    (--library <file> | --data-dir <dir>)
   ansa quicklink preview <id> (--library <file> | --data-dir <dir>) [--arg name=value]...
   ansa quicklink import <file> (--library <file> | --data-dir <dir>) [--replace]
@@ -852,8 +855,19 @@ fn positional_args(args: &[String], start: usize, value_flags: &[&str]) -> Vec<S
 }
 
 fn main() -> ExitCode {
-    let args = env::args().skip(1).collect::<Vec<_>>();
-    match run(&args) {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let outcome = if args.first().is_some_and(|command| command == "files") {
+        files::run(&args[1..]).map(|()| true)
+    } else {
+        args.into_iter()
+            .map(|arg| {
+                arg.into_string()
+                    .map_err(|_| "argument must be valid Unicode".to_owned())
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .and_then(|args| run(&args))
+    };
+    match outcome {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,
         Err(error) => {

@@ -35,8 +35,9 @@ tests in this repository show.
 
 ## Next — file and window parity (targets `0.2`)
 
-7. **File search.** Bounded, cancellable, index-free first pass over user-chosen
-   roots; explicit scope, no whole-disk crawl by default.
+7. **File search.** The local index and [CLI](README.md#file-search) are in place.
+   Desktop integration, native platform acceptance and whole-drive performance
+   measurements remain open.
 8. **Desktop icon rendering** for discovered applications, from the existing ICO
    extraction path.
 9. **Packaged (MSIX) application switching**, or a documented decision that it

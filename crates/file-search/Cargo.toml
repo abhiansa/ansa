@@ -1,0 +1,19 @@
+[package]
+name = "ansa-file-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Local filename and path indexing for Ansa"
+
+[dependencies]
+# Use the same bundled SQLite as ansa-storage, including its FTS5 extension.
+rusqlite = { version = "=0.34.0", features = ["bundled", "functions"] }
+# Native directory notifications and canonical equivalence for queries
+# (including decomposed filenames on macOS).
+notify = "9"
+unicode-normalization = "0.1"
+globset = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

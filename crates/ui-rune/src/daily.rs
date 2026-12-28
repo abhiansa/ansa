@@ -7,7 +7,6 @@
 //! No storage call happens on the render path; hosts call these helpers from
 //! startup, refresh and explicit user actions only.
 
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -20,8 +19,7 @@ use ansa_onboarding::{
 use ansa_platform_api::{AppEntry, LaunchOutcome};
 use ansa_storage::{LaunchMode, SettingKey, SettingValue, Theme as StoredTheme};
 
-/// Environment variable that overrides the per-user data directory.
-pub const DATA_DIR_ENV: &str = "ANSA_DATA_DIR";
+pub use ansa_platform_api::{DATA_DIR_ENV, default_data_dir, resolve_data_dir};
 
 /// Stable desktop-only identity used to open the setup surface.
 pub const SETUP_COMMAND_ID: &str = "ansa:setup";
@@ -31,22 +29,6 @@ pub const CAMERA_COMMAND_ID: &str = "camera:open";
 
 /// Maximum emoji results rendered in the desktop mode.
 pub const EMOJI_LIMIT: usize = 24;
-
-/// Resolves the data directory using an injectable environment lookup.
-///
-/// Precedence: `ANSA_DATA_DIR`, the platform per-user application data
-/// directory, then a relative fallback for unusual environments.
-pub fn resolve_data_dir(env: impl Fn(&str) -> Option<OsString>) -> PathBuf {
-    if let Some(value) = env(DATA_DIR_ENV).filter(|value| !is_blank(value)) {
-        return PathBuf::from(value);
-    }
-    platform_data_dir(&env).unwrap_or_else(|| PathBuf::from(".ansa-alpha"))
-}
-
-/// Resolves the data directory from the real process environment.
-pub fn default_data_dir() -> PathBuf {
-    resolve_data_dir(|key| std::env::var_os(key))
-}
 
 /// Creates a disposable data directory for smoke and fixture runs.
 ///
@@ -70,41 +52,6 @@ pub fn demo_data_dir() -> PathBuf {
     } else {
         base.join("demo")
     }
-}
-
-fn is_blank(value: &OsString) -> bool {
-    value.to_string_lossy().trim().is_empty()
-}
-
-#[cfg(windows)]
-fn platform_data_dir(env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    env("LOCALAPPDATA")
-        .filter(|value| !is_blank(value))
-        .map(|value| PathBuf::from(value).join("Ansa").join("alpha"))
-}
-
-#[cfg(target_os = "macos")]
-fn platform_data_dir(env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    env("HOME").filter(|value| !is_blank(value)).map(|value| {
-        PathBuf::from(value)
-            .join("Library")
-            .join("Application Support")
-            .join("Ansa")
-            .join("alpha")
-    })
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-fn platform_data_dir(env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    if let Some(path) = env("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-    {
-        return Some(path.join("Ansa").join("alpha"));
-    }
-    env("HOME")
-        .filter(|value| !is_blank(value))
-        .map(|value| PathBuf::from(value).join(".local/share/Ansa/alpha"))
 }
 
 fn builtin(id: &str, title: &str, subtitle: &str, kind: BuiltinCommand) -> Command {
@@ -1167,6 +1114,7 @@ mod tests {
         Library, OpenPolicy, Quicklink, QuicklinkId, StaticOpenerProbe, Template,
     };
     use std::collections::BTreeMap;
+    use std::ffi::OsString;
 
     fn env(values: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<OsString> {
         move |key| {

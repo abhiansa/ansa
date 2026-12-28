@@ -1,0 +1,256 @@
+use std::fs;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ansa_file_search::{Error, FileIndex, FileKind, FileQuery, Indexer, Scope, WatchUpdate};
+
+fn names(index: &FileIndex, text: &str) -> Vec<String> {
+    index
+        .search(&FileQuery::new(text))
+        .unwrap()
+        .into_iter()
+        .map(|result| {
+            result
+                .path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
+
+fn scope(root: &Path) -> Scope {
+    Scope::new(&[root.to_owned()], &[]).unwrap()
+}
+
+#[test]
+fn persistent_name_and_path_search_obeys_scope_and_filters() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("library");
+    let work = root.join("work");
+    let personal = root.join("personal");
+    let excluded = root.join("excluded");
+    for dir in [&work, &personal, &excluded] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    // The cache is itself inside the selected root, and must never index itself.
+    let profile = &root;
+    for file in [
+        work.join("Café 预算.txt"),
+        work.join("Report.md"),
+        personal.join("report.txt"),
+        personal.join("vendor-report.txt"),
+        excluded.join("ignored.txt"),
+    ] {
+        fs::write(file, []).unwrap();
+    }
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&root, work.join("loop")).unwrap();
+        std::os::unix::fs::symlink(&excluded, work.join("outside")).unwrap();
+    }
+    let scope = Scope::new(&[root.clone(), work], &[excluded]).unwrap();
+    assert!(matches!(FileIndex::open(profile), Err(Error::NotIndexed)));
+    let report = Indexer::open(profile)
+        .unwrap()
+        .rebuild(&scope, &AtomicBool::new(false))
+        .unwrap();
+    assert_eq!(report.indexed, 7);
+    assert_eq!(report.skipped, 0);
+
+    let index = FileIndex::open(profile).unwrap();
+    assert_eq!(names(&index, "CAFE\u{301} 预算"), ["Café 预算.txt"]);
+    assert_eq!(names(&index, "personal/report"), ["report.txt"]);
+    #[cfg(windows)]
+    assert_eq!(names(&index, r"personal\report"), ["report.txt"]);
+    assert_eq!(names(&index, "re"), ["Report.md", "report.txt"]);
+    assert_eq!(
+        names(&index, "report"),
+        ["Report.md", "report.txt", "vendor-report.txt"]
+    );
+    assert!(names(&index, "ignored").is_empty());
+    assert!(names(&index, "index.sqlite").is_empty());
+    assert!(names(&index, r#"report " OR"#).is_empty());
+
+    let hits = index
+        .search(&FileQuery {
+            text: "report",
+            extension: Some(".TXT"),
+            kind: Some(FileKind::File),
+            limit: 1,
+        })
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(
+        hits[0].path,
+        personal.canonicalize().unwrap().join("report.txt")
+    );
+    let dirs = index
+        .search(&FileQuery {
+            kind: Some(FileKind::Directory),
+            ..FileQuery::new("")
+        })
+        .unwrap();
+    assert_eq!(dirs.len(), 3);
+}
+
+#[test]
+fn cancelled_rebuild_keeps_previous_snapshot_and_a_new_scope_removes_old_rows() {
+    let old = tempfile::tempdir().unwrap();
+    let new = tempfile::tempdir().unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    fs::write(old.path().join("original.txt"), []).unwrap();
+    fs::write(new.path().join("replacement.txt"), []).unwrap();
+    let mut writer = Indexer::open(profile.path()).unwrap();
+    let cancel = AtomicBool::new(false);
+    writer.rebuild(&scope(old.path()), &cancel).unwrap();
+    let reader = FileIndex::open(profile.path()).unwrap();
+    cancel.store(true, Ordering::Relaxed);
+    assert!(matches!(
+        writer.rebuild(&scope(new.path()), &cancel),
+        Err(Error::Cancelled)
+    ));
+    assert_eq!(names(&reader, "original"), ["original.txt"]);
+    cancel.store(false, Ordering::Relaxed);
+    writer.rebuild(&scope(new.path()), &cancel).unwrap();
+    assert!(names(&reader, "original").is_empty());
+    assert_eq!(names(&reader, "replacement"), ["replacement.txt"]);
+}
+
+#[test]
+fn live_scans_keep_the_same_hidden_and_glob_policy_and_validate_the_scope_revision() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    let hidden = root.path().join(".hidden");
+    let ignored = root.path().join("workspace").join("node_modules");
+    fs::create_dir_all(&hidden).unwrap();
+    fs::create_dir_all(&ignored).unwrap();
+    fs::write(hidden.join("secret-hidden.txt"), []).unwrap();
+    fs::write(ignored.join("ignored-before.txt"), []).unwrap();
+    let scope = Scope::configured(&[root.path().to_owned()], &[], false)
+        .unwrap()
+        .with_ignore_patterns(&["*.tmp".into(), "**/node_modules/**".into()])
+        .unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let thread_cancel = Arc::clone(&cancel);
+    let (ready, status) = mpsc::channel();
+    let profile_path = profile.path().to_owned();
+    let worker = thread::spawn(move || {
+        Indexer::open(&profile_path).unwrap().watch_updates(
+            Some(&scope),
+            &thread_cancel,
+            |update| {
+                if let WatchUpdate::Scanned(revision, _) = update {
+                    let _ = ready.send(revision);
+                }
+            },
+        )
+    });
+    let revision = status.recv_timeout(Duration::from_secs(10)).unwrap();
+    let index = FileIndex::open(profile.path()).unwrap();
+    fs::write(ignored.join("ignored-live.txt"), []).unwrap();
+    fs::write(root.path().join("ignored-live.tmp"), []).unwrap();
+    fs::write(root.path().join("visible-live.txt"), []).unwrap();
+    let live = wait_for(&index, "visible-live", true);
+    cancel.store(true, Ordering::Relaxed);
+    assert!(matches!(worker.join().unwrap(), Err(Error::Cancelled)));
+    live.unwrap();
+    assert!(names(&index, "ignored").is_empty());
+    assert!(names(&index, "secret-hidden").is_empty());
+    assert_eq!(
+        index
+            .search_at(revision, &FileQuery::new("visible-live"))
+            .unwrap()
+            .len(),
+        1
+    );
+
+    Indexer::open(profile.path())
+        .unwrap()
+        .rebuild(&self::scope(root.path()), &AtomicBool::new(false))
+        .unwrap();
+    assert!(matches!(
+        index.search_at(revision, &FileQuery::new("ignored")),
+        Err(Error::Superseded)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn results_retain_non_unicode_native_filenames() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let root = tempfile::tempdir().unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    let name = OsString::from_vec(b"native-\xff.txt".to_vec());
+    fs::write(root.path().join(&name), []).unwrap();
+    Indexer::open(profile.path())
+        .unwrap()
+        .rebuild(&scope(root.path()), &AtomicBool::new(false))
+        .unwrap();
+    let hits = FileIndex::open(profile.path())
+        .unwrap()
+        .search(&FileQuery::new("native"))
+        .unwrap();
+    assert_eq!(hits[0].path.file_name().unwrap(), name);
+}
+
+#[test]
+fn native_watch_reconciles_creates_renames_and_directory_deletes() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    let mut writer = Indexer::open(profile.path()).unwrap();
+    writer
+        .rebuild(&scope(root.path()), &AtomicBool::new(false))
+        .unwrap();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let thread_cancel = Arc::clone(&cancel);
+    let (ready, status) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        writer.watch(None, &thread_cancel, |report| {
+            let _ = ready.send(report);
+        })
+    });
+    let outcome = (|| {
+        let report = status.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(report.unwatched_roots, 0);
+        let index = FileIndex::open(profile.path()).unwrap();
+        let before = root.path().join("before");
+        let after = root.path().join("after");
+        fs::create_dir(&before).unwrap();
+        fs::write(before.join("needle.txt"), []).unwrap();
+        wait_for(&index, "before/needle", true)?;
+
+        fs::rename(&before, &after).unwrap();
+        wait_for(&index, "before/needle", false)?;
+        wait_for(&index, "after/needle", true)?;
+
+        fs::create_dir(&before).unwrap();
+        fs::write(before.join("another.txt"), []).unwrap();
+        fs::remove_dir_all(&after).unwrap();
+        wait_for(&index, "after/needle", false)?;
+        wait_for(&index, "before/another", true)
+    })();
+    cancel.store(true, Ordering::Relaxed);
+    assert!(matches!(worker.join().unwrap(), Err(Error::Cancelled)));
+    outcome.unwrap();
+}
+
+fn wait_for(index: &FileIndex, query: &str, expected: bool) -> Result<(), String> {
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end {
+        if names(index, query).is_empty() != expected {
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    Err(format!(
+        "watch did not reconcile {query:?} (expected match: {expected})"
+    ))
+}
