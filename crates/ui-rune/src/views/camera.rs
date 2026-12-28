@@ -1498,7 +1498,11 @@ impl Launcher {
 /// command list. Text keys pass through to the animation search field while
 /// the dropdown is open.
 pub(crate) fn camera_settings_key(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if s.settings.section != crate::settings::EXTENSIONS_SECTION_INDEX {
+    let camera_page = s.settings.section == 13;
+    if !camera_page
+        && (s.settings.section != crate::settings::EXTENSIONS_SECTION_INDEX
+            || s.settings.extension.is_some())
+    {
         return false;
     }
     if s.settings.camera_animation.animation_open {
@@ -1535,17 +1539,18 @@ pub(crate) fn camera_settings_key(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) 
         }
     } else {
         match &ev.key {
-            Key::Up => {
+            Key::Up if !camera_page => {
                 navigate_extension_command(s, -1, tx);
                 true
             }
-            Key::Down => {
+            Key::Down if !camera_page => {
                 navigate_extension_command(s, 1, tx);
                 true
             }
             Key::Enter
-                if crate::views::settings::resolved_extension_command_id(s).as_deref()
-                    == Some(crate::daily::CAMERA_COMMAND_ID) =>
+                if camera_page
+                    || crate::views::settings::resolved_extension_command_id(s).as_deref()
+                        == Some(crate::daily::CAMERA_COMMAND_ID) =>
             {
                 s.open_camera_animation_menu(tx);
                 true

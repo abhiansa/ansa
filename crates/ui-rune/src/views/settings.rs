@@ -1,4 +1,4 @@
-//! Settings window view: Raycast-style top tabs and preference panes.
+//! Settings window with a searchable sidebar and opaque preference panes.
 
 use std::collections::HashSet;
 
@@ -10,7 +10,6 @@ use rune::{
     col, el, icon, row, text,
 };
 
-use super::centered_icon;
 use crate::Launcher;
 use crate::home::PreferenceControl;
 use crate::hotkeys::ShortcutKind;
@@ -18,8 +17,8 @@ use crate::icon_tile::glyph_tile;
 use crate::icons::Icon;
 use crate::platform_ui;
 use crate::settings::{
-    EXTENSIONS_SECTION_INDEX, HotkeyEditor, SETTINGS_SECTIONS, SETTINGS_TABS_HEIGHT,
-    SETTINGS_TITLEBAR_HEIGHT, section_controls, shortcut_status_label,
+    EXTENSIONS_SECTION_INDEX, HotkeyEditor, SETTINGS_SECTIONS, SETTINGS_TITLEBAR_HEIGHT,
+    section_controls, shortcut_status_label,
 };
 use crate::theme::{
     CARD_RADIUS, CHIP_RADIUS, CLEAR, CONTROL_RADIUS, CORNER_RADIUS, KEYCAP_RADIUS, Theme,
@@ -47,26 +46,64 @@ fn keycap(label: &str, t: &Theme) -> El {
         )
 }
 
-fn card(children: Vec<El>, t: &Theme) -> El {
-    let mut c = col()
-        .w_full()
-        .padding(14.0)
-        .gap(8.0)
-        .radius(14.0)
-        .continuous_corners()
-        .fill(t.surface)
-        .border(1.0, t.border);
+fn divider(t: &Theme, vertical: bool) -> El {
+    let color = t.border_strong;
+    let line = rune::canvas_with(move |[w, h], _| {
+        let length = if vertical { h } else { w };
+        let mut dots = rune::Shape::new();
+        let mut at = 0.0;
+        while at + 1.5 <= length {
+            let (x, y) = if vertical { (0.0, at) } else { (at, 0.0) };
+            dots = dots.rounded_rect([x, y, 1.5, 1.5], 0.75, color);
+            at += 5.0;
+        }
+        dots
+    });
+    if vertical {
+        line.w(1.5).h_full()
+    } else {
+        line.w_full().h(1.5)
+    }
+}
+
+pub(super) fn card(children: Vec<El>, t: &Theme) -> El {
+    let mut c = col().w_full();
     for child in children {
-        c = c.child(child);
+        c = c
+            .child(divider(t, false))
+            .child(col().w_full().py(12.0).justify_center().child(child));
     }
     c
 }
 
-fn section_title(title: &str, subtitle: &str, t: &Theme) -> El {
+pub(super) fn note(title: &str, body: &str, t: &Theme) -> El {
     col()
         .w_full()
+        .px(16.0)
+        .py(13.0)
+        .gap(5.0)
+        .radius(CARD_RADIUS)
+        .border(1.5, t.border_strong)
+        .border_dash(1.5, 3.5)
+        .child(
+            text(title.to_owned())
+                .font(sans(13.0, 600.0).lh(18.0))
+                .color(t.text),
+        )
+        .child(
+            text(body.to_owned())
+                .font(sans(12.0, 450.0).lh(18.0))
+                .color(t.muted_text)
+                .wrap(),
+        )
+}
+
+pub(super) fn section_title(title: &str, subtitle: &str, t: &Theme) -> El {
+    col()
+        .w_full()
+        .pb(14.0)
         .gap(2.0)
-        .child(text(title.to_owned()).font(sans(20.0, 650.0)).color(t.text))
+        .child(text(title.to_owned()).font(sans(18.0, 600.0)).color(t.text))
         .child(
             text(subtitle.to_owned())
                 .font(sans(12.5, 450.0))
@@ -223,162 +260,343 @@ fn segmented(label: &str, detail: &str, options: [SegmentOption; 2], t: &Theme) 
                 .child(
                     text(detail.to_owned())
                         .font(sans(11.0, 450.0).lh(16.0))
-                        .color(t.muted_text),
+                        .color(t.muted_text)
+                        .wrap(),
                 ),
         )
         .child(control)
 }
 
+const SIDEBAR: f32 = 224.0;
+const HEADING_TOP: f32 = 24.0;
+const SEARCH_HEIGHT: f32 = 34.0;
+const GLOBAL: &[usize] = &[0, 2, 3, 4, 5, 10, 8];
+const FEATURES: &[usize] = &[1, 11, 12, 13, 6, 7, EXTENSIONS_SECTION_INDEX];
+
+#[derive(Clone)]
+struct Page {
+    section: usize,
+    extension: Option<String>,
+    title: String,
+    key: String,
+}
+
+impl Page {
+    fn active(&self, s: &Launcher) -> bool {
+        s.settings.section == self.section && s.settings.extension == self.extension
+    }
+
+    fn select(&self, s: &mut Launcher, tx: &mut Tx) {
+        s.settings.section = self.section;
+        s.settings.extension.clone_from(&self.extension);
+        s.settings.focus = 0;
+        s.settings.show_application_details = false;
+        s.settings.camera_animation = Default::default();
+        s.ai.editing = false;
+        tx.scroll_into_view_in("settings-nav", self.key.clone());
+    }
+}
+
+const CATALOG: &[(&str, &str)] = &[
+    ("color", "Color Picker"),
+    ("spotify", "Spotify"),
+    ("github", "GitHub"),
+    ("brew", "Homebrew"),
+];
+
+fn matching_pages(indices: &[usize], query: &str) -> Vec<Page> {
+    indices
+        .iter()
+        .filter_map(|&section| {
+            let (title, slug) = SETTINGS_SECTIONS[section];
+            let keywords = match section {
+                0 => "window size compact expanded shortcut setup command links profile vault",
+                1 => "history retention ocr exclusions paste",
+                2 => "glass theme light dark",
+                3 => "favorites suggestions",
+                4 => "usage learning reset",
+                5 => "hotkeys shortcuts backend",
+                8 => "clear rankings rescan reset",
+                10 => "access privacy",
+                _ => "",
+            };
+            format!("{title} {keywords}")
+                .to_lowercase()
+                .contains(query)
+                .then(|| Page {
+                    section,
+                    extension: None,
+                    title: title.into(),
+                    key: format!("settings-nav-{slug}"),
+                })
+        })
+        .collect()
+}
+
+fn pages(s: &Launcher) -> [Vec<Page>; 3] {
+    let query = s.settings.search.text.trim().to_lowercase();
+    let extensions = s
+        .extensions
+        .extensions()
+        .iter()
+        .map(|e| (e.id.as_str(), e.name.as_str()))
+        .chain(
+            CATALOG
+                .iter()
+                .copied()
+                .filter(|(id, _)| s.extensions.extension(id).is_none()),
+        )
+        .filter(|(_, name)| name.to_lowercase().contains(&query))
+        .map(|(id, name)| Page {
+            section: EXTENSIONS_SECTION_INDEX,
+            extension: Some(id.into()),
+            title: name.into(),
+            key: format!("settings-nav-ext-{id}"),
+        })
+        .collect();
+    [
+        matching_pages(GLOBAL, &query),
+        matching_pages(FEATURES, &query),
+        extensions,
+    ]
+}
+
+pub(crate) fn navigate(s: &mut Launcher, tx: &mut Tx, down: bool) -> bool {
+    let items: Vec<_> = pages(s).into_iter().flatten().collect();
+    if items.is_empty() {
+        return false;
+    }
+    let len = items.len();
+    let next = items.iter().position(|p| p.active(s)).map_or(0, |i| {
+        if down {
+            (i + 1) % len
+        } else {
+            (i + len - 1) % len
+        }
+    });
+    items[next].select(s, tx);
+    true
+}
+
+fn sidebar(s: &Launcher, t: &Theme, scale: f32) -> El {
+    const PAGE_HEIGHT: f32 = 32.0;
+    let input = rune::text_input(&s.settings.search, sans(13.0, 450.0).lh(18.0))
+        .key("settings-search")
+        .label("Search settings")
+        .single_line()
+        .grow(1.0)
+        .min_w(0.0)
+        .h(32.0)
+        .py(6.0)
+        .color(t.text)
+        .placeholder("Search settings", t.muted_text)
+        .on_edit(|s: &mut Launcher| &mut s.settings.search);
+    let search = row()
+        .w_full()
+        .h(SEARCH_HEIGHT)
+        .items_center()
+        .px(10.0)
+        .gap(8.0)
+        .radius(CONTROL_RADIUS)
+        .fill(t.field)
+        .border(1.0, t.border)
+        .child(icon(Icon::Search.rune(), 15.0).color(t.muted_text))
+        .child(input);
+    let mut list = col()
+        .key("settings-nav")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .gap(2.0)
+        .pb(16.0);
+    let groups = pages(s);
+    if groups.iter().all(Vec::is_empty) {
+        list = list.child(
+            text("No matching settings")
+                .font(sans(13.0, 450.0))
+                .color(t.muted_text),
+        );
+    }
+    for (heading, items) in [None, Some("FEATURES"), Some("EXTENSIONS")]
+        .into_iter()
+        .zip(groups)
+    {
+        if items.is_empty() {
+            continue;
+        }
+        if let Some(heading) = heading {
+            list = list.child(
+                row().w_full().px(10.0).pt(16.0).pb(3.0).child(
+                    text(heading)
+                        .font(sans(10.5, 550.0).lh(14.0))
+                        .color(t.muted_text),
+                ),
+            );
+        }
+        for page in items {
+            let active = page.active(s);
+            let glyph = section_icon(page.section).filled_rune();
+            let item = row()
+                .key(page.key.clone())
+                .role("button")
+                .label(page.title.clone())
+                .focusable(true)
+                .hit()
+                .w_full()
+                .h(PAGE_HEIGHT)
+                .pl(10.0)
+                .pr(8.0)
+                .items_center()
+                .gap(10.0)
+                .radius(8.0)
+                .fill(if active { t.selected(t.glass) } else { CLEAR })
+                .hover(t.hover)
+                .cursor(Cursor::Pointer)
+                .child(super::centered_glyph(
+                    glyph,
+                    PAGE_HEIGHT,
+                    16.0,
+                    if active { t.text } else { t.muted_text },
+                    scale,
+                ))
+                .child(
+                    text(page.title.clone())
+                        .font(sans(13.5, 450.0).lh(PAGE_HEIGHT))
+                        .color(if active && t.dark {
+                            Color::WHITE
+                        } else if active {
+                            t.text
+                        } else {
+                            t.muted_text
+                        })
+                        .truncate()
+                        .grow(1.0),
+                )
+                .on_press(move |s: &mut Launcher, tx: &mut Tx| page.select(s, tx));
+            list = list.child(item);
+        }
+    }
+    col()
+        .w(SIDEBAR)
+        .h_full()
+        .px(12.0)
+        .child(search)
+        .child(el().h(16.0))
+        .child(list)
+}
+
 pub(crate) fn settings_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
-    let t = Theme::new(s.light, s.glass && !cx.system_reduced_transparency());
+    let glass = s.glass && !s.opaque_glass && !cx.system_reduced_transparency();
+    let nav = Theme::new(s.light, glass);
+    let t = Theme::new(s.light, false);
     cx.caption_color(t.text);
     let insets = cx.chrome_insets();
-    let maximized = cx.is_maximized();
     let (w, h) = cx.window_size();
     let scale = cx.env().scale.max(0.1);
-    let root = col()
-        .key("settings-root")
-        .w_full()
-        .h_full()
-        .fill(t.background);
-    let root = if cfg!(target_os = "macos") && t.glass {
+    let root = col().key("settings-root").w_full().h_full().fill(if glass {
+        if t.dark {
+            Color::srgb(0x282828).alpha(0.55)
+        } else {
+            nav.glass_tint
+        }
+    } else {
+        t.surface
+    });
+    let root = if cfg!(target_os = "macos") && glass {
         t.macos_window_glass(root.radius(CORNER_RADIUS).clip_rounded(CORNER_RADIUS))
+    } else if glass {
+        root.system_material_with(
+            rune::SystemMaterial::Glass,
+            rune::MaterialParams::new()
+                .saturation(1.08)
+                .tint(t.background)
+                .tint_opacity(if t.dark { 0.62 } else { 0.10 })
+                .luminosity_opacity(0.58),
+        )
     } else {
         root
     };
-    let root = if t.glass { t.window_sheen(root) } else { root };
-
-    // Raycast-style titlebar: centered window title, native traffic lights on
-    // macOS and custom caption buttons on Windows.
-    let side = if cfg!(windows) {
-        138.0
-    } else {
-        (insets.leading + 12.0).max(72.0)
-    };
-    let mut title = row()
+    let mac = cfg!(target_os = "macos");
+    let title = row()
         .key("settings-titlebar")
         .w_full()
         .h(SETTINGS_TITLEBAR_HEIGHT)
         .items_center()
         .window_drag()
-        .pl(insets.leading)
+        .pl(insets.leading + 14.0)
         .pr(insets.trailing)
-        .child(el().w(side))
-        .child(
-            text("ansa settings")
-                .font(sans(13.0, 600.0))
-                .color(t.text)
-                .grow(1.0)
-                .align(rune::Align::Center),
-        );
-    if cfg!(windows) {
-        title = title.child(
-            row()
-                .w(side)
-                .justify_end()
-                .child(caption_button(
-                    "settings-min",
-                    "Minimize",
-                    false,
-                    |_s, tx| tx.minimize(),
-                    &t,
-                    scale,
-                ))
-                .child(caption_button(
-                    "settings-max",
-                    if maximized { "Restore" } else { "Maximize" },
-                    maximized,
-                    |_s, tx| tx.toggle_maximized(),
-                    &t,
-                    scale,
-                ))
-                .child(caption_button(
-                    "settings-close",
-                    "Close settings",
-                    false,
-                    |_s, tx| tx.close_window(),
-                    &t,
-                    scale,
-                )),
-        );
-    } else {
-        title = title.child(el().w(side));
-    }
+        .child(text("Settings").font(sans(13.0, 600.0)).color(nav.text));
 
-    // Top tab strip with icon-above-label tabs.
-    let mut tabs = row()
-        .key("settings-tabs")
-        .w_full()
-        .h(SETTINGS_TABS_HEIGHT)
-        .px(14.0)
-        .gap(3.0)
-        .items_center()
-        .justify_center()
-        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-        .border_layout();
-    for (index, (tab_title, slug)) in SETTINGS_SECTIONS.iter().enumerate() {
-        let active = s.settings.section == index;
-        tabs = tabs.child(
-            col()
-                .key(format!("settings-nav-{slug}"))
-                .role("button")
-                .label(*tab_title)
-                .focusable(true)
-                .hit()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .max_w(88.0)
-                .h(54.0)
-                .center()
-                .justify_center()
-                .gap(4.0)
-                .radius(11.0)
-                .fill(if active { t.selected(s.glass) } else { CLEAR })
-                .border(1.0, if active { t.border } else { CLEAR })
-                .hover(t.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(move |s: &mut Launcher, _tx: &mut Tx| {
-                    s.settings.section = index;
-                    s.settings.focus = 0;
-                    s.settings.camera_animation =
-                        crate::views::camera::CameraSettingsState::default();
-                    s.ai.editing = false;
-                })
-                .child(
-                    icon(section_icon(index).rune(), 18.0)
-                        .color(if active { t.text } else { t.muted_text })
-                        .pixel_snap(false),
-                )
-                .child(
-                    text((*tab_title).to_owned())
-                        .font(sans(11.5, if active { 600.0 } else { 500.0 }))
-                        .color(if active { t.text } else { t.muted_text }),
-                ),
-        );
-    }
-
-    let content_height = (h - SETTINGS_TITLEBAR_HEIGHT - SETTINGS_TABS_HEIGHT).max(200.0);
-    let body = if s.settings.section == EXTENSIONS_SECTION_INDEX {
+    let content_height = if mac { h } else { h - SETTINGS_TITLEBAR_HEIGHT };
+    let body = if let Some(ext) = s
+        .settings
+        .extension
+        .as_deref()
+        .and_then(|id| s.extensions.extension(id))
+    {
+        let command = Command::new(
+            ansa_domain::CommandId::from_parts("extension", &ext.id)
+                .expect("installed extension id"),
+            ext.name.clone(),
+            CommandKind::Feature {
+                namespace: "extension".into(),
+            },
+        )
+        .with_subtitle(ext.description.clone());
+        extension_command_detail(s, &command, &t, scale)
+    } else if let Some((_, name)) = CATALOG
+        .iter()
+        .find(|(id, _)| Some(*id) == s.settings.extension.as_deref())
+    {
+        col()
+            .w_full()
+            .pt(HEADING_TOP)
+            .px(30.0)
+            .child(section_title(
+                name,
+                "This extension isn’t installed. Review its permissions in the extension store.",
+                &t,
+            ))
+            .child(card(
+                vec![action_row(
+                    "open-store",
+                    "Browse extensions",
+                    "Open store",
+                    &t,
+                    |s, tx| {
+                        s.enter_feature_state(crate::features::FeatureKind::Extensions, "");
+                        s.open_extension_store_at(s.settings.extension.clone());
+                        tx.close_window();
+                    },
+                )],
+                &t,
+            ))
+    } else if s.settings.section == 13 {
+        extension_command_detail(s, &crate::daily::camera_command(), &t, scale)
+    } else if s.settings.section == EXTENSIONS_SECTION_INDEX {
         extension_settings_view(s, &t, scale)
     } else {
-        let content = settings_content(s, &t, 760.0_f32.min((w - 32.0).max(240.0)), content_height);
-        let centered = row().w_full().h_full().min_h(0.0).justify_center().child(
-            el().w_full()
-                .max_w(760.0)
-                .h_full()
-                .min_h(0.0)
-                .child(content),
-        );
-        row()
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .justify_center()
-            .child(centered)
+        settings_content(s, &t, w - SIDEBAR, content_height)
     };
-
-    let mut root = root.child(title).child(tabs).child(body);
+    let corners = [CARD_RADIUS, 0.0, 0.0, CARD_RADIUS];
+    let pane = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .h_full()
+        .fill(t.background)
+        .corners(corners)
+        .clip_corners(corners)
+        .child(col().w_full().h(content_height).child(body));
+    let rail = sidebar(s, &nav, scale).h(h - SETTINGS_TITLEBAR_HEIGHT);
+    let (root, rail) = if mac {
+        (root, col().w(SIDEBAR).h_full().child(title).child(rail))
+    } else {
+        (root.child(title), rail)
+    };
+    let mut root = root.child(row().w_full().h(content_height).child(rail).child(pane));
     if let Some(editor) = &s.settings.hotkey {
         root = root.child(hotkey_popover(s, editor, &t));
     }
@@ -391,12 +609,16 @@ fn section_icon(index: usize) -> Icon {
         1 => Icon::ClipboardList,
         2 => Icon::Theme,
         3 => Icon::App,
-        4 => Icon::CheckList,
+        4 => Icon::Play,
         5 => Icon::Layers,
         6 => Icon::Sparkles,
         7 => Icon::Edit,
         8 => Icon::Refresh,
         9 => Icon::Puzzle,
+        10 => Icon::CheckList,
+        11 => Icon::Documents,
+        12 => Icon::Terminal,
+        13 => Icon::Camera,
         _ => Icon::Settings,
     }
 }
@@ -535,7 +757,6 @@ fn extension_settings_view(s: &Launcher, t: &Theme, scale: f32) -> El {
         .min_w(240.0)
         .h_full()
         .min_h(0.0)
-        .border_sides([0.0, 1.0, 0.0, 0.0], t.border)
         .child(
             row()
                 .w_full()
@@ -555,6 +776,7 @@ fn extension_settings_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                         .color(t.faint),
                 ),
         )
+        .child(divider(t, false))
         .child(
             row()
                 .w_full()
@@ -562,8 +784,6 @@ fn extension_settings_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                 .px(16.0)
                 .gap(8.0)
                 .items_center()
-                .border_sides([1.0, 0.0, 1.0, 0.0], t.border)
-                .border_layout()
                 .child(
                     text("Command")
                         .font(sans(11.0, 550.0))
@@ -572,6 +792,7 @@ fn extension_settings_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                 )
                 .child(text("Type").font(sans(11.0, 550.0)).color(t.muted_text)),
         )
+        .child(divider(t, false))
         .child(rows);
     let detail = match selected_command {
         Some(command) => extension_command_detail(s, command, t, scale),
@@ -593,6 +814,7 @@ fn extension_settings_view(s: &Launcher, t: &Theme, scale: f32) -> El {
         .grow(1.0)
         .min_h(0.0)
         .child(left)
+        .child(divider(t, true))
         .child(detail)
 }
 
@@ -766,61 +988,23 @@ fn extension_command_detail(s: &Launcher, command: &Command, t: &Theme, scale: f
                 .px(24.0)
                 .gap(12.0)
                 .items_center()
-                .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
-                .border_layout()
                 .child(artwork)
                 .child(
                     text(command.title.clone())
-                        .font(sans(17.5, 600.0))
+                        .font(sans(18.0, 600.0))
                         .color(t.text)
                         .truncate()
                         .grow(1.0),
                 ),
         )
+        .child(divider(t, false))
         .child(content)
-}
-
-fn caption_button<F>(
-    key: &'static str,
-    label: &'static str,
-    active: bool,
-    f: F,
-    t: &Theme,
-    scale: f32,
-) -> El
-where
-    F: Fn(&mut Launcher, &mut Tx) + 'static,
-{
-    let glyph = match label {
-        "Minimize" => Icon::WindowMinimize,
-        "Maximize" | "Restore" => Icon::WindowMaximize,
-        _ => Icon::Close,
-    };
-    el().key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .hit()
-        .w(46.0)
-        .h(SETTINGS_TITLEBAR_HEIGHT)
-        .center()
-        .fill(CLEAR)
-        .hover(if label == "Close settings" {
-            Color::srgb(0xd64040).alpha(0.9)
-        } else {
-            t.hover
-        })
-        .cursor(Cursor::Pointer)
-        .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
-        .child(
-            centered_icon(glyph, SETTINGS_TITLEBAR_HEIGHT, 14.0, t.text, scale)
-                .opacity(if active { 0.6 } else { 1.0 }),
-        )
 }
 
 fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
     let mut pane = col()
-        .key("settings-content")
+        .key(format!("settings-content-{}", s.settings.section))
+        .pt(HEADING_TOP)
         .w_full()
         .h_full()
         .min_h(0.0)
@@ -828,8 +1012,8 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         })
-        .padding(24.0)
-        .gap(12.0);
+        .px(30.0)
+        .pb(24.0);
     match s.settings.section {
         0 => {
             let prefs = &s.home.preferences;
@@ -1166,10 +1350,11 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
                         |s, _tx| s.toggle_glass(),
                     ),
                 ], t))
-                .child(card(vec![
-                    text("Material notes").font(sans(12.0, 600.0)).color(t.text),
-                    text("On macOS, the launcher and Settings use native Liquid Glass when available, with frosted popups and floating controls. On Windows 11 the launcher requests Acrylic; on Linux Wayland it uses compositor blur where available.").font(sans(11.5, 450.0).lh(17.0)).color(t.muted_text).wrap(),
-                ], t));
+                .child(note(
+                    "Material notes",
+                    "On macOS, the launcher and Settings use native Liquid Glass when available, with frosted popups and floating controls. On Windows 11 the launcher requests Acrylic; on Linux Wayland it uses compositor blur where available.",
+                    t,
+                ));
         }
         3..=4 => {
             let (title, subtitle) = match s.settings.section {
@@ -1269,6 +1454,74 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
         }
         7 => {
             pane = pane.child(crate::views::ai_settings::quick_actions_settings_view(s, t));
+        }
+        10 => {
+            let mut rows = vec![];
+            for ext in s.extensions.extensions() {
+                let id = ext.id.clone();
+                let enabled = ext.enabled;
+                let permissions = ext
+                    .permissions
+                    .iter()
+                    .map(|p| p.label())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                rows.push(toggle_row(
+                    format!("permissions-{id}"),
+                    &ext.name,
+                    if permissions.is_empty() {
+                        "No permissions requested"
+                    } else {
+                        &permissions
+                    },
+                    enabled,
+                    t,
+                    move |s, _| s.set_extension_enabled(&id, !enabled),
+                ));
+            }
+            if rows.is_empty() {
+                rows.push(
+                    text("No extensions installed")
+                        .font(sans(13.0, 450.0))
+                        .color(t.muted_text),
+                );
+            }
+            pane = pane
+                .child(section_title(
+                    "Permissions",
+                    "Review requested permissions and enable or disable each extension.",
+                    t,
+                ))
+                .child(card(rows, t));
+        }
+        11 | 12 => {
+            use crate::features::FeatureKind;
+            let (name, detail, kind) = if s.settings.section == 11 {
+                (
+                    "Snippets",
+                    "Create and edit reusable text and expansion keywords.",
+                    FeatureKind::Snippets,
+                )
+            } else {
+                (
+                    "Scripts",
+                    "Manage local scripts that run with your account’s privileges.",
+                    FeatureKind::Scripts,
+                )
+            };
+            pane = pane.child(section_title(name, detail, t)).child(card(
+                vec![action_row(
+                    "manage-feature",
+                    &format!("Manage {}", name.to_lowercase()),
+                    "Open in launcher",
+                    t,
+                    move |s, tx| {
+                        s.enter_feature_state(kind, "");
+                        tx.close_window();
+                    },
+                )],
+                t,
+            ));
         }
         _ => {
             pane = pane
@@ -1778,12 +2031,10 @@ fn hotkey_popover(s: &Launcher, editor: &HotkeyEditor, t: &Theme) -> El {
     let footer = row()
         .key("hotkey-popover-footer")
         .w_full()
-        .h(HOTKEY_POPOVER_FOOTER_HEIGHT)
+        .h(HOTKEY_POPOVER_FOOTER_HEIGHT - 1.5)
         .px(12.0)
         .gap(6.0)
         .items_center()
-        .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
-        .border_layout()
         .child(text("ansa").font(sans(12.0, 600.0)).color(t.text))
         .child(el().grow(1.0))
         .child(
@@ -1834,5 +2085,6 @@ fn hotkey_popover(s: &Launcher, editor: &HotkeyEditor, t: &Theme) -> El {
         })
         .on_press(|_: &mut Launcher, _: &mut Tx| {})
         .child(top)
+        .child(divider(t,false))
         .child(footer)
 }

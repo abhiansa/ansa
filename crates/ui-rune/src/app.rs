@@ -784,7 +784,15 @@ impl Launcher {
         self.handle.hide();
         self.visible = false;
         if self.settings_window.is_none() {
-            self.settings_window = Some(self.handle.open_shared_window(settings_spec()));
+            let display = self
+                .main_window
+                .lock()
+                .ok()
+                .and_then(|slot| slot.as_ref()?.display());
+            self.settings_window = Some(
+                self.handle
+                    .open_shared_window(settings_spec(display.as_ref())),
+            );
         }
         if let Some(window) = &self.settings_window {
             window.open();
@@ -804,6 +812,7 @@ impl Launcher {
     /// Settings restores the launcher query with its text selected.
     pub(crate) fn open_settings_for_command(&mut self, command_id: &str, tx: &mut Tx) {
         self.settings.section = crate::settings::EXTENSIONS_SECTION_INDEX;
+        self.settings.extension = None;
         self.settings.selected_command = Some(command_id.to_owned());
         self.settings.restore_search_selection = true;
         self.show_settings(tx);

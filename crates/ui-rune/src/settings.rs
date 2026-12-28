@@ -13,7 +13,7 @@ use crate::views::settings::settings_view;
 
 pub(crate) const EXTENSIONS_SECTION_INDEX: usize = 9;
 
-pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 10] = [
+pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 14] = [
     ("General", "general"),
     ("Clipboard", "clipboard"),
     ("Appearance", "appearance"),
@@ -23,17 +23,16 @@ pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 10] = [
     ("AI", "ai"),
     ("Quick Actions", "quick-actions"),
     ("Maintenance", "maintenance"),
-    ("Extensions", "extensions"),
+    ("Commands", "commands"),
+    ("Permissions", "permissions"),
+    ("Snippets", "snippets"),
+    ("Scripts", "scripts"),
+    ("Camera", "camera"),
 ];
 
-pub(crate) const SETTINGS_WINDOW_WIDTH: f32 = 920.0;
-pub(crate) const SETTINGS_WINDOW_HEIGHT: f32 = 620.0;
-pub(crate) const SETTINGS_MIN_WIDTH: f32 = 900.0;
-pub(crate) const SETTINGS_MIN_HEIGHT: f32 = 440.0;
+pub(crate) const SETTINGS_WINDOW_WIDTH: f32 = 1024.0;
+pub(crate) const SETTINGS_WINDOW_HEIGHT: f32 = 700.0;
 pub(crate) const SETTINGS_TITLEBAR_HEIGHT: f32 = 40.0;
-/// Raycast-style top tab strip height. Tabs replace the old left sidebar so the
-/// window reads the same on every platform.
-pub(crate) const SETTINGS_TABS_HEIGHT: f32 = 64.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SettingsSummary {
@@ -106,6 +105,9 @@ impl DeeplinkSettingsState {
 
 #[derive(Debug, Default)]
 pub(crate) struct SettingsState {
+    minimum: Option<(f32, f32)>,
+    pub(crate) search: rune::TextEdit,
+    pub(crate) extension: Option<String>,
     pub(crate) section: usize,
     pub(crate) focus: usize,
     pub(crate) hotkey: Option<HotkeyEditor>,
@@ -123,6 +125,8 @@ pub(crate) struct SettingsState {
 
 impl SettingsState {
     pub(crate) fn reset_open(&mut self) {
+        self.minimum = None;
+        self.search = rune::TextEdit::new("");
         self.show_application_details = false;
         self.hotkey = None;
         self.focus = 0;
@@ -141,25 +145,32 @@ impl SettingsState {
     }
 }
 
-pub(crate) fn settings_spec() -> SharedWindowSpec<Launcher> {
+fn display_minimum(display: &rune::Display) -> (f32, f32) {
+    let scale = display.scale as f32;
+    (
+        display.size.0 as f32 * 0.50 / scale,
+        display.size.1 as f32 * 0.60 / scale,
+    )
+}
+
+pub(crate) fn settings_spec(display: Option<&rune::Display>) -> SharedWindowSpec<Launcher> {
+    let minimum = display.map(display_minimum).unwrap_or((900.0, 440.0));
     let options = WindowOptions::default()
         .visible(false)
-        .transparent(cfg!(target_os = "macos"))
+        .transparent(true)
         .resizable(true)
-        .min_size((SETTINGS_MIN_WIDTH, SETTINGS_MIN_HEIGHT));
-    let titlebar = if cfg!(target_os = "windows") {
-        Titlebar::new(SETTINGS_TITLEBAR_HEIGHT).controls(false)
-    } else {
-        Titlebar::new(SETTINGS_TITLEBAR_HEIGHT)
-    };
+        .min_size(minimum);
     SharedWindowSpec::new(
         "settings",
         "ansa settings",
-        (SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT),
+        (
+            SETTINGS_WINDOW_WIDTH.max(minimum.0),
+            SETTINGS_WINDOW_HEIGHT.max(minimum.1),
+        ),
         settings_view,
     )
     .options(options)
-    .titlebar(titlebar)
+    .titlebar(Titlebar::new(SETTINGS_TITLEBAR_HEIGHT))
     .centered()
     .keep_running()
     .on_key(settings_on_key)
@@ -177,6 +188,17 @@ pub(crate) fn settings_spec() -> SharedWindowSpec<Launcher> {
         }
     })
     .poll(|s: &mut Launcher, _now: f64, tx: &mut Tx| {
+        if let Some(display) = s
+            .settings_window
+            .as_ref()
+            .and_then(|window| window.display())
+        {
+            let minimum = display_minimum(&display);
+            if s.settings.minimum != Some(minimum) {
+                tx.set_window_size_limits(Some(minimum), None);
+                s.settings.minimum = Some(minimum);
+            }
+        }
         let mut changed = s.poll_hotkey_recorder();
         let (ai_changed, ai_active) = crate::ai::poll_ai(s, tx);
         changed |= ai_changed;
@@ -213,29 +235,24 @@ fn settings_on_close(s: &mut Launcher, tx: &mut Tx) {
 }
 
 fn settings_on_key(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if crate::views::camera::camera_settings_key(s, ev, tx) {
+    if !s.settings.search.focused && crate::views::camera::camera_settings_key(s, ev, tx) {
         return true;
     }
     match &ev.key {
         Key::Escape => {
             if s.settings.hotkey.is_some() {
                 s.close_hotkey_editor();
+            } else if !s.settings.search.text.is_empty() {
+                s.settings.search = rune::TextEdit::new("");
             } else {
                 tx.close_window();
             }
             true
         }
-        Key::Down if !s.ai.editing => {
-            let len = SETTINGS_SECTIONS.len();
-            s.settings.section = (s.settings.section + 1) % len;
-            true
+        Key::Down | Key::Up if !s.ai.editing => {
+            crate::views::settings::navigate(s, tx, matches!(ev.key, Key::Down))
         }
-        Key::Up if !s.ai.editing => {
-            let len = SETTINGS_SECTIONS.len();
-            s.settings.section = (s.settings.section + len - 1) % len;
-            true
-        }
-        Key::Down | Key::Up => false,
+        Key::Enter if s.settings.search.focused => crate::views::settings::navigate(s, tx, true),
         _ => false,
     }
 }

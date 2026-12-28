@@ -694,6 +694,10 @@ impl Launcher {
 
     /// Opens the remote extension store and starts loading its catalog index.
     pub(crate) fn open_extension_store(&mut self) {
+        self.open_extension_store_at(None);
+    }
+
+    pub(crate) fn open_extension_store_at(&mut self, requested: Option<String>) {
         let Some(FeatureMode::Extensions(mode)) = self.local.mode.as_mut() else {
             return;
         };
@@ -712,11 +716,13 @@ impl Launcher {
         let handle = self.handle.clone();
         std::thread::spawn(move || {
             let outcome = fetch_extension_catalog();
-            handle.update(move |launcher, _tx| launcher.finish_catalog_load(outcome));
+            handle.update(move |launcher, _tx| {
+                launcher.finish_catalog_load(outcome, requested.as_deref())
+            });
         });
     }
 
-    fn finish_catalog_load(&mut self, outcome: CatalogLoadOutcome) {
+    fn finish_catalog_load(&mut self, outcome: CatalogLoadOutcome, requested: Option<&str>) {
         let status = {
             let Some(FeatureMode::Extensions(mode)) = self.local.mode.as_mut() else {
                 return;
@@ -732,9 +738,11 @@ impl Launcher {
                     store.loading = false;
                     store.notice = None;
                     store.pending_install = None;
-                    store.selected = 0;
+                    store.selected = requested
+                        .and_then(|id| store.entries.iter().position(|entry| entry.id == id))
+                        .unwrap_or(0);
                     mode.row_count = count;
-                    mode.selected = 0;
+                    mode.selected = store.selected;
                     format!("Extension catalog · {count} available")
                 }
                 CatalogLoadOutcome::Failed { message } => {

@@ -134,7 +134,7 @@ pub fn setup_command() -> Command {
 
 /// Explicit opt-in Open Camera command. It is a feature command so search can
 /// list it, while choosing it is the only path that starts camera hardware.
-fn camera_command() -> Command {
+pub(crate) fn camera_command() -> Command {
     Command::new(
         CommandId::new(CAMERA_COMMAND_ID).expect("static command ID"),
         "Open Camera",
