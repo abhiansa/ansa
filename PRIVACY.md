@@ -15,7 +15,7 @@ Windows, default location:
 
 | File or directory | Contents |
 |---|---|
-| `ansa.sqlite` (plus `-wal`, `-shm`) | settings, favourites and usage counters, quicklinks, snippets, scripts, generic records |
+| `ansa.sqlite` (plus `-wal`, `-shm`) | settings (including File Search scopes and ignore rules), favourites and usage counters, quicklinks, snippets, scripts, generic records |
 | `ansa.sqlite.lock`, `ansa.sqlite.lock.owner` | the single-instance lock and its owner record |
 | `cache.sqlite` | rebuildable derived data (application catalog snapshots) |
 | `file-search/` | opt-in, rebuildable index of selected roots, exclusions, filenames, paths and entry types; no file contents or query history. Outside Ansa database backups |
@@ -30,6 +30,10 @@ Windows, default location:
 
 Set `ANSA_DATA_DIR` to use a different directory. `--data-dir` does the same for
 the CLI.
+
+File Search is off by default. Turning it off stops watching and removes file
+matches from the launcher. The local cache is retained for reuse; disable File
+Search and stop any CLI watcher before deleting `file-search/` to clear it.
 
 The directory is per user. Nothing is written to `Program Files`, to
 `HKEY_LOCAL_MACHINE`, or to another user's profile, and the application does not

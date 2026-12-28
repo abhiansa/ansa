@@ -14,6 +14,13 @@ pub(crate) struct Presentation {
 }
 
 pub(crate) fn command(command: &Command) -> Presentation {
+    if command.id.namespace() == crate::file_search::NAMESPACE {
+        return Presentation {
+            glyph: Icon::Doc,
+            category: "File",
+            primary: Some("Open"),
+        };
+    }
     if command.id.as_str() == crate::daily::CAMERA_COMMAND_ID {
         return Presentation {
             glyph: Icon::Aperture,

@@ -779,6 +779,10 @@ fn copy_target(s: &mut Launcher) {
     let Some(command) = command else {
         return;
     };
+    if command.id.namespace() == crate::file_search::NAMESPACE {
+        copy_indexed_path(s, &command);
+        return;
+    }
     let text = match &command.kind {
         ansa_domain::CommandKind::Application { path } => path.clone(),
         ansa_domain::CommandKind::Quicklink { url } => url.clone(),
@@ -786,6 +790,21 @@ fn copy_target(s: &mut Launcher) {
     };
     match s.copy_text(&text) {
         Ok(()) => s.status = format!("Copied {}", command.title),
+        Err(error) => s.status = format!("Copy failed: {error}"),
+    }
+}
+
+fn copy_indexed_path(s: &mut Launcher, command: &ansa_domain::Command) {
+    let Some(file) = s.indexed_file(&command.id) else {
+        return;
+    };
+    if file.path.to_str().is_none() {
+        s.status = "This path cannot be copied as Unicode text.".into();
+        return;
+    }
+    let path = crate::file_search::display_path(&file.path);
+    match s.copy_text(&path) {
+        Ok(()) => s.status = "Copied path".to_owned(),
         Err(error) => s.status = format!("Copy failed: {error}"),
     }
 }
@@ -1193,6 +1212,30 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
         s.status = "Nothing selected".to_owned();
         return;
     };
+    if s.indexed_file(&command.id).is_some() {
+        let reveal = if cfg!(target_os = "macos") {
+            "Show in Finder"
+        } else if cfg!(windows) {
+            "Show in File Explorer"
+        } else {
+            "Show in File Manager"
+        };
+        s.panel = Some(open_action_panel(
+            PanelTarget::Command {
+                id: command.id,
+                token: s.engine.query_token(),
+            },
+            vec![
+                ActionEntry::new(ActionId::Primary, "Open"),
+                ActionEntry::new(ActionId::RevealFile, reveal),
+                ActionEntry::new(ActionId::CopyTarget, "Copy Path"),
+            ],
+        ));
+        s.action_edit = rune::TextEdit::new("");
+        s.action_edit.focused = true;
+        tx.focus("action-search", false);
+        return;
+    }
     let mut entries = vec![
         ActionEntry::new(
             ActionId::Primary,
@@ -1592,6 +1635,12 @@ fn dispatch_action(s: &mut Launcher, action: Option<ActionId>, target: PanelTarg
                     }
                 }
                 _ => copy_target(s),
+            }
+        }
+        Some(ActionId::RevealFile) => {
+            s.panel = None;
+            if let Some(command) = s.engine.selected().cloned() {
+                s.open_indexed_file(&command, true);
             }
         }
         Some(ActionId::CopyDeeplink) => {

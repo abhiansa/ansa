@@ -361,10 +361,18 @@ fn command_artwork(
         return artwork;
     }
     let presentation = crate::result_presentation::command(command);
+    let glyph = if s
+        .indexed_file(&command.id)
+        .is_some_and(|item| item.kind == ansa_file_search::FileKind::Directory)
+    {
+        Icon::Folder
+    } else {
+        presentation.glyph
+    };
     native_artwork(
         s,
         s.icon_sources.get(&command.id).map(String::as_str),
-        presentation.glyph,
+        glyph,
         size,
         t,
         selected,
@@ -1276,9 +1284,30 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
             t,
         ));
     }
+    let mut show_file_header = true;
     for (index, command) in results.iter().take(MAX_SEARCH_RESULTS).enumerate() {
         let selected = selected_index == Some(index);
         let presentation = crate::result_presentation::command(command);
+        let file = s.indexed_file(&command.id);
+        let category = if file.is_some_and(|hit| hit.kind == ansa_file_search::FileKind::Directory)
+        {
+            "Folder"
+        } else {
+            presentation.category
+        };
+        if file.is_some() && show_file_header {
+            show_file_header = false;
+            rows.push(
+                text("Files & folders")
+                    .key("file-result-heading")
+                    .font(sans(11.0, 600.0))
+                    .color(t.muted_text)
+                    .px(10.0)
+                    .pt(8.0)
+                    .pb(3.0),
+            );
+        }
+        let id = command.id.clone();
         rows.push(
             row()
                 .key(format!("result-{index}"))
@@ -1296,6 +1325,15 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
                 .on_press(move |s: &mut Launcher, tx: &mut Tx| {
+                    let Some(index) = s
+                        .engine
+                        .results()
+                        .iter()
+                        .take(MAX_SEARCH_RESULTS)
+                        .position(|command| command.id == id)
+                    else {
+                        return;
+                    };
                     s.engine.select_index(index);
                     let Some(command) = s.engine.selected().cloned() else {
                         return;
@@ -1321,7 +1359,7 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                                     .subtitle
                                     .clone()
                                     .filter(|value| !value.trim().is_empty())
-                                    .unwrap_or_else(|| presentation.category.to_owned()),
+                                    .unwrap_or_else(|| category.to_owned()),
                             )
                             .font(sans(11.0, 450.0).lh(16.0))
                             .color(t.muted_text)
@@ -1329,7 +1367,7 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                         ),
                 )
                 .child(
-                    text(presentation.category.to_ascii_lowercase())
+                    text(category.to_ascii_lowercase())
                         .font(mono(10.0, 500.0))
                         .color(t.faint),
                 ),
@@ -1344,7 +1382,14 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
 
 fn command_preview(s: &Launcher, command: &Command, t: &Theme, scale: f32) -> El {
     let presentation = crate::result_presentation::command(command);
-    let category = presentation.category.to_lowercase();
+    let category = if s
+        .indexed_file(&command.id)
+        .is_some_and(|hit| hit.kind == ansa_file_search::FileKind::Directory)
+    {
+        "folder".to_owned()
+    } else {
+        presentation.category.to_lowercase()
+    };
     let mut pane = col()
         .key("preview")
         .w_full()
@@ -5043,7 +5088,9 @@ fn action_icon(action: ansa_core::action_panel::ActionId, camera: bool) -> Icon 
     match action {
         Id::Primary => Icon::Open,
         Id::CopyTarget | Id::CopyName => Icon::Copy,
-        Id::RevealApplication | Id::OpenApplicationWorkingDirectory => Icon::Folder,
+        Id::RevealApplication | Id::RevealFile | Id::OpenApplicationWorkingDirectory => {
+            Icon::Folder
+        }
         Id::RelaunchApplication => Icon::App,
         Id::RunAsAdministrator | Id::RunAsDifferentUser => Icon::Warning,
         Id::ConfigureCommand | Id::ShowAdvancedOptions | Id::ManageInstalledApps => Icon::Settings,

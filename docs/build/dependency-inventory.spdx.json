@@ -13702,6 +13702,11 @@
     {
       "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-ansa-file-search-0.1.0-bb950e23f2"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-ansa-onboarding-0.1.0-820a98a635"
     },
     {
@@ -13763,6 +13768,11 @@
       "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-rune-0.0.1-179d9490cd"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-serde-1.0.229-952e547b0a"
     },
     {
       "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
@@ -19148,6 +19158,6 @@
       "comment": "Review statuses are explicit per package. All third-party packages are unreviewed unless review-status.toml records evidence."
     }
   ],
-  "documentNamespace": "https://ansa.invalid/spdx/cargo-lock-lf-45cd0c2432177ba072da0cecad57443af072a51b575ae88f829b73617cd3dee9-15e47ed34407d51c894e709dcb2a36ff6d38602fb08fabb68a60e6fd51f88c9e",
-  "comment": "Cargo.lock SHA-256 (LF-normalized, CRLF pairs only): 45cd0c2432177ba072da0cecad57443af072a51b575ae88f829b73617cd3dee9. SPDX content digest: 15e47ed34407d51c894e709dcb2a36ff6d38602fb08fabb68a60e6fd51f88c9e."
+  "documentNamespace": "https://ansa.invalid/spdx/cargo-lock-lf-9611f8169bc254657d57d38d575553b87b4b1becef9cfdad8fc35a8ca65a164e-b52a0983168490a696df3a57df4b0a643f000bcf528d5e6d5304d434f29e41fa",
+  "comment": "Cargo.lock SHA-256 (LF-normalized, CRLF pairs only): 9611f8169bc254657d57d38d575553b87b4b1becef9cfdad8fc35a8ca65a164e. SPDX content digest: b52a0983168490a696df3a57df4b0a643f000bcf528d5e6d5304d434f29e41fa."
 }

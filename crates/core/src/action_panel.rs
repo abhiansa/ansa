@@ -29,6 +29,8 @@ pub enum ActionId {
     CopyDeeplink,
     CopyName,
     RevealApplication,
+    /// Reveals a file search result in the file manager.
+    RevealFile,
     OpenApplicationWorkingDirectory,
     RelaunchApplication,
     RunAsAdministrator,

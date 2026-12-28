@@ -92,7 +92,7 @@ pub(crate) const FEATURE_VIEWS: &[FeatureView] = &[
 
 pub(crate) fn scaffold_status() -> String {
     format!(
-        "Local features: clipboard history, snippets, scripts and window actions are wired into search and keyboard modes. Clipboard history is sealed through the vault; snippets and scripts persist through revisioned generic records. Agents, MCP and file search remain scaffolds ({} of {} views with a generic record namespace).",
+        "Local features: clipboard history, snippets, scripts and window actions are wired into search and keyboard modes. File Search is opt-in under Settings → Features. Clipboard history is sealed through the vault; snippets and scripts persist through revisioned generic records. Agents and MCP remain scaffolds ({} of {} views with a generic record namespace).",
         FEATURE_VIEWS
             .iter()
             .filter(|view| view.record_kind.is_some())

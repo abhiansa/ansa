@@ -64,6 +64,7 @@ pub(crate) struct Launcher {
     pub(crate) home: Home,
     pub(crate) home_selected: usize,
     pub(crate) local: LocalFeatures,
+    pub(crate) files: crate::file_search::FileSearch,
     pub(crate) extensions: ansa_extensions::ExtensionHost,
     pub(crate) ai: crate::ai::AiState,
     pub(crate) driver: Option<ansa_alpha::DailyDriver>,
@@ -224,6 +225,7 @@ impl Launcher {
             home: Home::default(),
             home_selected: 0,
             local: LocalFeatures::default(),
+            files: crate::file_search::FileSearch::default(),
             extensions,
             ai: crate::ai::AiState::default(),
             driver: None,
@@ -305,6 +307,7 @@ impl Launcher {
             }
         };
         self.driver = driver;
+        self.load_file_search();
         self.ai_load();
         if let Some(driver) = self.driver.as_ref() {
             self.persisted_settings = Some(daily::read_persisted_settings(driver));
@@ -897,6 +900,7 @@ impl Launcher {
         self.handle.open();
         self.handle.focus();
         self.activate_native_window();
+        self.resume_file_search();
     }
 
     pub(crate) fn dismiss(&mut self, restore: bool) {
@@ -972,6 +976,7 @@ impl Launcher {
             self.engine.set_query("");
             self.query.focused = true;
         }
+        self.resume_file_search();
         self.sync_window_height_requested();
     }
 

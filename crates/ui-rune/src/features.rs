@@ -946,6 +946,7 @@ impl Launcher {
                 commands.insert(insert_at + offset, command);
             }
         }
+        self.append_file_results(&mut commands);
         self.engine.apply_batch(token, commands);
     }
 
@@ -3732,6 +3733,10 @@ impl Launcher {
     }
 
     pub(crate) fn execute_root_command(&mut self, command: &Command, tx: &mut Tx) {
+        if command.id.namespace() == crate::file_search::NAMESPACE {
+            self.open_indexed_file(command, false);
+            return;
+        }
         if command.id.namespace() == ansa_extensions::EXTENSION_NAMESPACE {
             let id = command.id.local().to_owned();
             self.open_extension_command(&id, tx);

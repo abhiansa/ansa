@@ -228,13 +228,19 @@ Launch the desktop binary with `--demo`. Demo mode opens an isolated profile und
 <summary>What is missing right now?</summary>
 <br />
 
-Real gaps: file search is available through the CLI; launcher integration is pending. Packaged (MSIX) app switching is still open, quicklink authoring in the desktop is incomplete, and screen-reader support and physical IME behaviour are unverified. Two consecutive weeks of daily-use dogfooding, clean-machine install/upgrade evidence, code signing and auto-update are also not done. [ROADMAP.md](ROADMAP.md) lists what blocks the first stable release and what "done" means for each item.
+Real gaps: Packaged (MSIX) app switching is still open, quicklink authoring in the desktop is incomplete, and screen-reader support and physical IME behaviour are unverified. Two consecutive weeks of daily-use dogfooding, clean-machine install/upgrade evidence, code signing and auto-update are also not done. [ROADMAP.md](ROADMAP.md) lists what blocks the first stable release and what "done" means for each item.
 
 </details>
 
 </details>
 
 ## File Search
+
+Open **Settings → Features → File Search**, add folders or drive roots, and
+turn on indexing. Matches appear under **Files & folders**, below other
+launcher results. Press Enter to open a result, or use Actions to reveal it or
+copy its path. The settings page also supports excluded folders, ignore globs,
+hidden items, and scan statistics. File Search is off by default.
 
 ### CLI
 
@@ -255,7 +261,8 @@ term is shorter than three characters, search uses a filename prefix. Runs of
 `index` replace the scope; `watch` without roots resumes it, catching up on
 changes since the last run. Leave `watch` running to apply change notifications
 and use `search` in another terminal. If a watcher cannot monitor a root, it
-rescans periodically. Use `--data-dir` to keep a separate index.
+rescans periodically. The desktop and CLI share the index in a profile. To use
+a separate scope from the CLI while Ansa is running, pass `--data-dir`.
 
 ## Status
 

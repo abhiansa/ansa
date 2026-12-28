@@ -273,7 +273,16 @@ const SIDEBAR: f32 = 224.0;
 const HEADING_TOP: f32 = 24.0;
 const SEARCH_HEIGHT: f32 = 34.0;
 const GLOBAL: &[usize] = &[0, 2, 3, 4, 5, 10, 8];
-const FEATURES: &[usize] = &[1, 11, 12, 13, 6, 7, EXTENSIONS_SECTION_INDEX];
+const FEATURES: &[usize] = &[
+    1,
+    super::files::SECTION,
+    11,
+    12,
+    13,
+    6,
+    7,
+    EXTENSIONS_SECTION_INDEX,
+];
 
 #[derive(Clone)]
 struct Page {
@@ -320,6 +329,9 @@ fn matching_pages(indices: &[usize], query: &str) -> Vec<Page> {
                 5 => "hotkeys shortcuts backend",
                 8 => "clear rankings rescan reset",
                 10 => "access privacy",
+                super::files::SECTION => {
+                    "index directories folders drives volumes hidden exclusions"
+                }
                 _ => "",
             };
             format!("{title} {keywords}")
@@ -621,6 +633,7 @@ fn section_icon(index: usize) -> Icon {
         11 => Icon::Documents,
         12 => Icon::Terminal,
         13 => Icon::Camera,
+        super::files::SECTION => Icon::Folder,
         _ => Icon::Settings,
     }
 }
@@ -1525,6 +1538,9 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
                 t,
             ));
         }
+        super::files::SECTION => {
+            pane = pane.child(super::files::settings_content(s, t));
+        }
         _ => {
             pane = pane
                 .child(section_title(
@@ -1614,7 +1630,13 @@ fn status_line(label: &'static str, value: &str, t: &Theme) -> El {
         )
 }
 
-fn action_button_local<F>(key: &'static str, label: &str, primary: bool, t: &Theme, f: F) -> El
+pub(super) fn action_button_local<F>(
+    key: &'static str,
+    label: &str,
+    primary: bool,
+    t: &Theme,
+    f: F,
+) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {

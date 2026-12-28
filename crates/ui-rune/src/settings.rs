@@ -12,8 +12,9 @@ use crate::hotkeys::ShortcutKind;
 use crate::views::settings::settings_view;
 
 pub(crate) const EXTENSIONS_SECTION_INDEX: usize = 9;
+pub(crate) const FILE_SEARCH_SECTION_INDEX: usize = 14;
 
-pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 14] = [
+pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 15] = [
     ("General", "general"),
     ("Clipboard", "clipboard"),
     ("Appearance", "appearance"),
@@ -28,6 +29,7 @@ pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 14] = [
     ("Snippets", "snippets"),
     ("Scripts", "scripts"),
     ("Camera", "camera"),
+    ("File Search", "file-search"),
 ];
 
 pub(crate) const SETTINGS_WINDOW_WIDTH: f32 = 1024.0;
@@ -118,6 +120,7 @@ pub(crate) struct SettingsState {
     pub(crate) show_application_details: bool,
     /// Open Animation dropdown state for the Open Camera command details.
     pub(crate) camera_animation: crate::views::camera::CameraSettingsState,
+    pub(crate) file_ignore_pattern: rune::TextEdit,
     /// Set when Settings was opened from Actions -> Configure Command so
     /// closing the window restores the selected launcher query.
     pub(crate) restore_search_selection: bool,
@@ -137,6 +140,7 @@ impl SettingsState {
         self.deeplink.notice = None;
         self.deeplink.error = None;
         self.camera_animation = crate::views::camera::CameraSettingsState::default();
+        self.file_ignore_pattern = rune::TextEdit::new("");
         crate::recorder::stop();
     }
 
@@ -239,6 +243,13 @@ fn settings_on_key(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     match &ev.key {
+        Key::Enter
+            if s.settings.section == FILE_SEARCH_SECTION_INDEX
+                && s.settings.file_ignore_pattern.focused =>
+        {
+            crate::views::files::add_ignore_pattern(s);
+            true
+        }
         Key::Escape => {
             if s.settings.hotkey.is_some() {
                 s.close_hotkey_editor();
