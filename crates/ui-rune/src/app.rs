@@ -59,6 +59,7 @@ pub(crate) struct Launcher {
     pub(crate) registry: ansa_alpha::FeatureRegistry,
     pub(crate) query: TextEdit,
     pub(crate) calculator: crate::calculator::Calculator,
+    pub(crate) root_lookup: crate::root_lookup::RootLookup,
     pub(crate) feature_edit: TextEdit,
     pub(crate) action_edit: TextEdit,
     pub(crate) alias_edit: TextEdit,
@@ -222,6 +223,7 @@ impl Launcher {
             registry,
             query,
             calculator: crate::calculator::Calculator::default(),
+            root_lookup: crate::root_lookup::RootLookup::default(),
             feature_edit,
             action_edit,
             alias_edit,
@@ -312,6 +314,7 @@ impl Launcher {
         };
         self.driver = driver;
         self.load_calculator_preferences();
+        self.load_root_lookup_preferences();
         self.load_file_search();
         self.ai_load();
         if let Some(driver) = self.driver.as_ref() {
@@ -629,6 +632,14 @@ impl Launcher {
         if self.setup.is_some() || self.local.mode.is_some() || self.detail.is_some() {
             return home::EXPANDED_HEIGHT;
         }
+        if self.panel.is_none() && self.current_root_lookup().is_some() {
+            let card = if matches!(self.root_lookup.result, Some(Ok(_))) {
+                282.0
+            } else {
+                132.0
+            };
+            return theme::HEADER_HEIGHT + card + theme::FLOATING_FOOTER_CLEARANCE + 12.0;
+        }
         if self.panel.is_none()
             && self.emoji_query.is_none()
             && !self.calculator.is_history(&self.query.text)
@@ -919,6 +930,7 @@ impl Launcher {
         if !self.settings_open {
             return;
         }
+        self.clear_root_lookup_key_inputs();
         self.settings_open = false;
         self.suppress_focus_dismiss = false;
         self.visible = true;
@@ -1683,6 +1695,7 @@ impl Launcher {
     }
 
     pub(crate) fn poll(&mut self, _now: f64, tx: &mut Tx) -> bool {
+        self.poll_root_lookup();
         let mut changed = false;
         let (ai_changed, ai_active) = crate::ai::poll_ai(self, tx);
         changed |= ai_changed;
@@ -1847,7 +1860,18 @@ impl Launcher {
             } else {
                 Duration::from_millis(1000)
             };
-        tx.wake_after(wake);
+        let lookup_wake = if self.visible
+            && !self.settings_open
+            && !self.ai.quick.open
+            && self.setup.is_none()
+            && self.active_feature_kind().is_none()
+            && self.current_root_lookup().is_some()
+        {
+            self.root_lookup.wake_delay()
+        } else {
+            None
+        };
+        tx.wake_after(lookup_wake.map_or(wake, |due| wake.min(due)));
         changed
     }
 

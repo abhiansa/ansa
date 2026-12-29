@@ -1028,6 +1028,11 @@ impl Launcher {
         if self.update_feature_mode(tx) {
             return;
         }
+        self.root_lookup
+            .update(&query, self.demo || self.fixture_run());
+        if let Some(delay) = self.root_lookup.wake_delay() {
+            tx.wake_after(delay);
+        }
         self.refresh_calculator();
         let token = self.engine.set_query(&query);
         self.refresh_provider_results(token);

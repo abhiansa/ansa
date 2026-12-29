@@ -32,6 +32,7 @@ mod platform_ui;
 mod recorder;
 mod result_groups;
 mod result_presentation;
+mod root_lookup;
 mod settings;
 mod setup;
 mod smoke;

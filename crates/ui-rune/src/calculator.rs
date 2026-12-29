@@ -187,6 +187,7 @@ impl Launcher {
         let state = &mut self.calculator;
         let input = history_filter(&state.query).unwrap_or(&state.query);
         let mut options = locale_options(state.english_numbers);
+        options.disable_colors = !self.root_lookup.preferences.color;
         let result = inline_calculator::evaluate(input, &options);
         state.uses_rates = matches!(result, Some(ResultCard::RatesNeeded));
         state.card = if state.uses_rates {
@@ -415,14 +416,21 @@ fn history_filter(query: &str) -> Option<&str> {
         .then(|| suffix.trim())
 }
 
-fn read_record<T: serde::de::DeserializeOwned>(driver: &DailyDriver, id: &str) -> Option<T> {
+pub(crate) fn read_record<T: serde::de::DeserializeOwned>(
+    driver: &DailyDriver,
+    id: &str,
+) -> Option<T> {
     let record = driver
         .get_feature_record(FeatureRecordKind::Calculator, id)
         .ok()??;
     serde_json::from_str(&record.payload_json).ok()
 }
 
-fn write_record<T: Serialize>(driver: &DailyDriver, id: &str, value: &T) -> Result<(), String> {
+pub(crate) fn write_record<T: Serialize>(
+    driver: &DailyDriver,
+    id: &str,
+    value: &T,
+) -> Result<(), String> {
     let kind = FeatureRecordKind::Calculator;
     let payload = serde_json::to_string(value).map_err(|error| error.to_string())?;
     let existing = driver

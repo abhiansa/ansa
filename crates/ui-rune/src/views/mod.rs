@@ -11,6 +11,7 @@ pub(crate) mod extension_ui;
 pub(crate) mod files;
 pub(crate) mod launcher;
 pub(crate) mod mcp;
+pub(crate) mod root_lookup;
 pub(crate) mod scripts;
 pub(crate) mod settings;
 pub(crate) mod snippets;

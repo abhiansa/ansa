@@ -16,6 +16,7 @@ use crate::hotkeys::ShortcutKind;
 use crate::icon_tile::glyph_tile;
 use crate::icons::Icon;
 use crate::platform_ui;
+use crate::root_lookup::{Feature, Provider, StockProvider};
 use crate::settings::{
     EXTENSIONS_SECTION_INDEX, HotkeyEditor, SETTINGS_SECTIONS, SETTINGS_TITLEBAR_HEIGHT,
     section_controls, shortcut_status_label,
@@ -30,6 +31,133 @@ fn sans(size: f32, weight: f32) -> TextStyle {
 
 fn mono(size: f32, weight: f32) -> TextStyle {
     TextStyle::new(size, weight).mono()
+}
+
+fn lookup_key_field(s: &Launcher, provider: Provider, t: &Theme) -> El {
+    let label = format!("{} API key", provider.label());
+    let field = rune::secret_input(s.root_lookup.key_edit(provider), sans(13.0, 450.0))
+        .key(format!("root-key-{}", provider.label()))
+        .label(label.clone())
+        .placeholder("Enter API key", t.muted_text)
+        .w_full()
+        .min_h(34.0)
+        .padding(8.0)
+        .radius(CONTROL_RADIUS)
+        .fill(t.field)
+        .color(t.text)
+        .on_secret_edit(move |s: &mut Launcher| s.root_lookup.key_edit_mut(provider));
+    let button = |value, remove| {
+        row()
+            .key(format!("root-key-{}-{value}", provider.label()))
+            .role("button")
+            .label(format!("{value} {label}"))
+            .focusable(true)
+            .hit()
+            .cursor(Cursor::Pointer)
+            .padding(8.0)
+            .radius(CONTROL_RADIUS)
+            .hover(t.hover)
+            .child(text(value).font(sans(12.0, 550.0)).color(t.text))
+            .on_press(move |s: &mut Launcher, _: &mut Tx| s.save_root_lookup_key(provider, remove))
+    };
+    col()
+        .w_full()
+        .gap(6.0)
+        .child(text(label.clone()).font(sans(13.0, 550.0)).color(t.text))
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .gap(6.0)
+                .child(field.w(0.0).grow(1.0))
+                .child(button("Save", false))
+                .child(button("Remove", true)),
+        )
+}
+
+fn root_search_settings(s: &Launcher, t: &Theme) -> El {
+    let prefs = &s.root_lookup.preferences;
+    let toggles = [
+        (
+            "root-color",
+            "Enable Color Conversion",
+            "Preview colors and copy HEX, RGBA, HSL, or OKLCH.",
+            prefs.color,
+            Feature::Color,
+        ),
+        (
+            "root-flight",
+            "Enable Flight Tracker",
+            "Look up flight numbers such as AA100. Inline status uses Aviationstack.",
+            prefs.flight,
+            Feature::Flight,
+        ),
+        (
+            "root-weather",
+            "Enable Weather",
+            "See conditions and forecasts with queries like weather London tomorrow.",
+            prefs.weather,
+            Feature::Weather,
+        ),
+        (
+            "root-stocks",
+            "Enable Stock Quotes",
+            "Show stock quotes in the launcher. Try $AAPL or stock VOD.L.",
+            prefs.stocks,
+            Feature::Stocks,
+        ),
+    ];
+    let rows = toggles
+        .into_iter()
+        .map(|(key, title, hint, enabled, feature)| {
+            toggle_row(key, title, hint, enabled, t, move |s, tx| {
+                s.toggle_root_lookup(feature, tx);
+            })
+        });
+    let mut keys = vec![
+        segmented(
+            "Stock quote provider",
+            "Yahoo Finance needs no key. Choose Finnhub to use your API plan for US quotes.",
+            [
+                (
+                    "Yahoo Finance",
+                    prefs.stock_provider == StockProvider::Yahoo,
+                    |s, _| {
+                        s.set_stock_provider(StockProvider::Yahoo);
+                    },
+                ),
+                (
+                    "Finnhub",
+                    prefs.stock_provider == StockProvider::Finnhub,
+                    |s, _| {
+                        s.set_stock_provider(StockProvider::Finnhub);
+                    },
+                ),
+            ],
+            t,
+        ),
+        section_title("Provider keys", "Keys are saved in the Ansa vault.", t),
+        lookup_key_field(s, Provider::Aviationstack, t),
+        lookup_key_field(s, Provider::Finnhub, t),
+    ];
+    if !s.root_lookup.key_notice.is_empty() {
+        keys.push(
+            text(s.root_lookup.key_notice.clone())
+                .font(sans(12.0, 500.0))
+                .color(t.muted_text)
+                .wrap(),
+        );
+    }
+    col()
+        .w_full()
+        .gap(10.0)
+        .child(section_title(
+            "Root Search",
+            "Show instant answers in the launcher.",
+            t,
+        ))
+        .child(card(rows.collect(), t))
+        .child(card(keys, t))
 }
 
 fn keycap(label: &str, t: &Theme) -> El {
@@ -1095,6 +1223,7 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
                     )],
                     t,
                 ))
+                .child(root_search_settings(s, t))
                 .child(card(
                     vec![
                         status_line("Applications", &s.settings_summary().applications, t),

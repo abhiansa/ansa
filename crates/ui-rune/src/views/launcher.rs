@@ -1096,6 +1096,13 @@ fn launcher_ai_attachment_count(s: &Launcher, t: &Theme) -> Option<El> {
 }
 
 fn root_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
+    if let Some(query) = s.current_root_lookup() {
+        return list_shell(vec![super::root_lookup::card(
+            query,
+            s.root_lookup.result.as_ref(),
+            *t,
+        )]);
+    }
     let query = s.query.text.trim();
     if s.calculator.is_history(query) {
         let mut rows = super::calculator::history_rows(s, *t);
@@ -1594,6 +1601,8 @@ fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
         }
     } else if s.emoji_query.is_some() {
         (Icon::Search, "Search emoji".to_owned())
+    } else if let Some(query) = s.current_root_lookup() {
+        (Icon::Search, query.category().to_owned())
     } else if s.calculator.is_history(&s.query.text) {
         (Icon::Calculator, "Calculator History".to_owned())
     } else if s.calculator.selected && s.calculator.card_visible(&s.query.text) {

@@ -818,6 +818,10 @@ pub(crate) fn activate(s: &mut Launcher, tx: &mut Tx) {
         return;
     }
     let query = s.query.text.clone();
+    if s.current_root_lookup().is_some() {
+        s.open_root_lookup_details();
+        return;
+    }
     if query.trim().is_empty() {
         let command = s.home.model.rows.get(s.home_selected).cloned();
         if let Some(command) = command {
@@ -841,6 +845,10 @@ fn calculator_target(s: &Launcher) -> bool {
 }
 
 fn copy_target(s: &mut Launcher, tx: &mut Tx) {
+    if s.current_root_lookup().is_some() {
+        s.copy_root_lookup();
+        return;
+    }
     if calculator_target(s) {
         s.calculator_action(ActionId::CopyTarget, tx);
         return;
@@ -1261,14 +1269,31 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
         return;
     }
     let query = s.query.text.clone();
-    if calculator_target(s) {
-        let entries = s.calculator.actions(&query);
+    let lookup = s.current_root_lookup().is_some();
+    if lookup || calculator_target(s) {
+        let entries = if lookup {
+            let mut entries = vec![ActionEntry::new(ActionId::Primary, "Open Details")];
+            if matches!(s.root_lookup.result, Some(Ok(_))) {
+                entries.push(ActionEntry::new(ActionId::CopyTarget, "Copy Summary"));
+            }
+            entries
+        } else {
+            s.calculator.actions(&query)
+        };
         if entries.is_empty() {
             return;
         }
-        let target = PanelTarget::Calculator {
-            expression: query,
-            token: s.engine.query_token(),
+        let token = s.engine.query_token();
+        let target = if lookup {
+            PanelTarget::RootLookup {
+                expression: query,
+                token,
+            }
+        } else {
+            PanelTarget::Calculator {
+                expression: query,
+                token,
+            }
         };
         s.panel = Some(open_action_panel(target, entries));
         s.action_edit = rune::TextEdit::new("");
@@ -1606,6 +1631,16 @@ fn execute_action_id(s: &mut Launcher, action: Option<ActionId>, target: PanelTa
         s.panel = None;
         s.status = "Selection changed. Reopen Actions to try again.".to_owned();
         focus_feature_or_search(s, tx);
+        return;
+    }
+    if matches!(target, PanelTarget::RootLookup { .. }) {
+        s.panel = None;
+        match action {
+            Some(ActionId::Primary) => s.open_root_lookup_details(),
+            Some(ActionId::CopyTarget) => s.copy_root_lookup(),
+            _ => {}
+        }
+        tx.focus("search", false);
         return;
     }
     if matches!(target, PanelTarget::Calculator { .. }) {
