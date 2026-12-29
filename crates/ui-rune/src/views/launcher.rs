@@ -5001,7 +5001,7 @@ fn action_panel(
             .iter()
             .chain(s.home.model.rows.iter())
             .find(|command| &command.id == id),
-        PanelTarget::Calculator { .. } => None,
+        PanelTarget::Calculator { .. } | PanelTarget::RootLookup { .. } => None,
     };
     let feature_title = s
         .active_feature_kind()
@@ -5035,7 +5035,8 @@ fn action_panel(
         title
     } else {
         match panel.target() {
-            PanelTarget::Calculator { expression, .. } => expression.clone(),
+            PanelTarget::Calculator { expression, .. }
+            | PanelTarget::RootLookup { expression, .. } => expression.clone(),
             PanelTarget::Command { .. } => target_command
                 .map(|command| command.title.clone())
                 .unwrap_or_else(|| "Command unavailable".to_owned()),

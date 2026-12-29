@@ -112,13 +112,19 @@ pub enum PanelTarget {
         expression: String,
         token: QueryToken,
     },
+    RootLookup {
+        expression: String,
+        token: QueryToken,
+    },
 }
 
 impl PanelTarget {
     /// The query token captured when this target was created.
     pub fn token(&self) -> QueryToken {
         match self {
-            Self::Command { token, .. } | Self::Calculator { token, .. } => *token,
+            Self::Command { token, .. }
+            | Self::Calculator { token, .. }
+            | Self::RootLookup { token, .. } => *token,
         }
     }
 
@@ -148,7 +154,7 @@ impl PanelTarget {
     ) -> bool {
         match self {
             Self::Command { id, token } => *token == current_token && selected_id == Some(id),
-            Self::Calculator { expression, token } => {
+            Self::Calculator { expression, token } | Self::RootLookup { expression, token } => {
                 *token == current_token && expression.as_str() == current_expression
             }
         }

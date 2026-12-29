@@ -58,6 +58,7 @@ pub type Rates = Arc<HashMap<String, f64>>;
 
 #[derive(Default)]
 pub struct Options {
+    pub disable_colors: bool,
     pub rates: Option<Rates>,
     pub decimal_comma: bool,
 }
@@ -89,9 +90,11 @@ pub fn evaluate(query: &str, options: &Options) -> Option<ResultCard> {
         }
     }
     let lower = input.to_lowercase();
-    if let Some(answer) = color(input)
-        .or_else(|| text::evaluate(input))
-        .or_else(|| dates::evaluate(&lower, &jiff::Zoned::now()))
+    if let Some(answer) = color(input) {
+        return (!options.disable_colors).then_some(ResultCard::Answer(answer));
+    }
+    if let Some(answer) =
+        text::evaluate(input).or_else(|| dates::evaluate(&lower, &jiff::Zoned::now()))
     {
         return Some(ResultCard::Answer(answer));
     }
