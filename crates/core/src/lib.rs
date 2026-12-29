@@ -10,6 +10,7 @@
 
 pub mod action_panel;
 pub mod calculator;
+pub mod inline_calculator;
 pub mod query;
 pub mod refresh;
 

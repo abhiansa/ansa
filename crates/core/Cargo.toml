@@ -13,6 +13,14 @@ path = "src/lib.rs"
 [dependencies]
 ansa-domain = { path = "../domain", version = "0.1.0" }
 ansa-search = { path = "../search", version = "0.1.0" }
+csscolorparser = { version = "0.9", default-features = false, features = ["std"] }
+fend-core = "1.5.9"
+icu_calendar = { version = "2.4", default-features = false }
+iso_currency = "0.7"
+jiff = { version = "0.2", features = ["tzdb-bundle-always"] }
+mendeleev = { version = "0.8", default-features = false, features = ["atomic_weight", "element_list", "symbol"] }
+regex = "1"
+unicode-segmentation.workspace = true
 
 [dev-dependencies]
 serde_json = "1.0"
