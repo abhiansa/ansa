@@ -320,6 +320,158 @@ mod tests {
     use crate::{Launcher, app, theme};
 
     #[test]
+    fn external_link_review_only_changes_launcher_state_after_confirmation() {
+        let profile = tempfile::tempdir().unwrap();
+        let manifests = profile.path().join("extensions");
+        std::fs::create_dir(&manifests).unwrap();
+        std::fs::write(
+            manifests.join("reference.json"),
+            r#"{
+            "schema_version": 1,
+            "id": "reference",
+            "name": "Reference",
+            "version": "1.0.0",
+            "description": "Look up a reference number.",
+            "commands": [{
+                "id": "search",
+                "title": "Find a reference",
+                "requires_query": true,
+                "deeplink_query": { "type": "integer", "min": 1, "max": 100 },
+                "action": { "type": "open_url", "url": "https://example.com/search?number={query}" }
+            }]
+        }"#,
+        )
+        .unwrap();
+        let args = app::LaunchArgs {
+            data_dir: profile.path().to_path_buf(),
+            data_dir_overridden: false,
+            demo: false,
+            light: true,
+            glass: false,
+            startup_smoke: false,
+            interaction_smoke: false,
+            a11y_fixture: false,
+            setup_requested: false,
+            fixture_run: true,
+        };
+        let app = rune::App::new(app::main_spec());
+        let handle = app.handle();
+        let init_handle = handle.clone();
+        let mut runtime = app
+            .init(move || Launcher::new(init_handle, args, Arc::new(Mutex::new(None))))
+            .headless_runtime((900.0, 560.0), rune::Env::new(true, 1.25));
+        handle.update(|s, tx| {
+            s.setup = None;
+            s.local.clipboard_settings.enabled = false;
+            s.query = rune::TextEdit::new("original");
+            s.engine.set_query("original");
+            let history = s.home.history.clone();
+            let section = s.settings.section;
+            s.on_open_url("ansa://search/?provider=weather&q=S%C3%A3o%20Paulo", tx);
+            let confirm = s.deeplink_confirm.as_ref().unwrap();
+            assert_eq!(confirm.action_label(), Some("Search"));
+            assert_eq!(confirm.query(), Some("São Paulo"));
+            assert!(confirm.title.contains("Open-Meteo"));
+            assert_eq!(confirm.focus, app::DeeplinkConfirmFocus::Cancel);
+            assert!(s.root_lookup.query.is_none());
+            assert!(s.root_lookup.wake_delay().is_none());
+            s.activate_deeplink_confirm(tx); // Default Enter cancels.
+            assert!(s.deeplink_confirm.is_none());
+            assert_eq!(s.query.text, "original");
+            assert_eq!(s.engine.query(), "original");
+            assert_eq!(s.home.history, history);
+            assert_eq!(s.settings.section, section);
+
+            s.on_open_url("ansa://search/?provider=weather&q=Lisbon", tx);
+            s.run_deeplink_confirm(tx);
+            assert!(s.root_lookup.wake_delay().is_some());
+            s.on_open_url("ansa://search/?q=weather%20Lisbon", tx);
+            s.run_deeplink_confirm(tx);
+            assert!(s.root_lookup.wake_delay().is_none());
+
+            s.on_open_url("ansa://settings/?section=appearance", tx);
+            assert_eq!(
+                s.deeplink_confirm.as_ref().unwrap().title,
+                "Settings · Appearance"
+            );
+            assert!(!s.settings_open);
+            s.cancel_deeplink_confirm(tx);
+
+            s.on_open_url("ansa://view/?id=extensions", tx);
+            assert!(s.local.mode.is_none());
+            s.run_deeplink_confirm(tx);
+            assert_eq!(
+                s.active_feature_kind(),
+                Some(crate::features::FeatureKind::Extensions)
+            );
+            s.leave_feature(tx);
+
+            s.on_open_url("ansa://search/?q=clipboard%20original", tx);
+            s.run_deeplink_confirm(tx);
+            assert!(s.local.mode.is_none());
+            assert_eq!(s.query.text, "clipboard original");
+            assert_eq!(s.engine.query(), "clipboard original");
+            assert!(s.root_lookup.wake_delay().is_none());
+            assert_eq!(s.home.history, history);
+
+            s.on_open_url("ansa://search/?q=Calculator%20History", tx);
+            s.run_deeplink_confirm(tx);
+            assert!(!s.calculator.is_history(&s.query.text));
+            assert!(s.deeplink_search_active);
+
+            s.extensions.set_enabled("reference", true).unwrap();
+            s.on_open_url(
+                "ansa://command/?id=extension%3Areference&action=search&q=101",
+                tx,
+            );
+            assert!(
+                s.deeplink_confirm
+                    .as_ref()
+                    .unwrap()
+                    .action_label()
+                    .is_none()
+            );
+            s.cancel_deeplink_confirm(tx);
+            s.on_open_url(
+                "ansa://command/?id=extension%3Areference&action=search&q=42",
+                tx,
+            );
+            let review = s.deeplink_confirm.as_ref().unwrap();
+            assert_eq!(review.action_label(), Some("Submit"));
+            assert_eq!(review.query(), Some("42"));
+            assert_eq!(
+                review.destination.as_deref(),
+                Some("https://example.com/search?number")
+            );
+            assert!(s.local.mode.is_none());
+            assert!(s.root_lookup.wake_delay().is_none());
+        });
+        runtime.frame(0.0);
+        let elements = runtime.elements();
+        for key in ["deeplink-confirm", "deeplink-cancel", "deeplink-run"] {
+            let [x, y, w, h] = elements
+                .iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap_or_else(|| panic!("missing {key}"))
+                .rect;
+            assert!(x >= 0.0 && y >= 0.0 && x + w <= 900.0 && y + h <= 560.0);
+        }
+        handle.update(|s, tx| {
+            s.cancel_deeplink_confirm(tx);
+            assert_eq!(s.engine.query(), "Calculator History");
+            s.on_open_url("ansa://command/?id=builtin%3Aabout", tx);
+            assert_eq!(
+                s.deeplink_confirm.as_ref().unwrap().action_label(),
+                Some("Run")
+            );
+            assert!(s.detail.is_none());
+            s.run_deeplink_confirm(tx);
+            assert!(s.detail.is_some());
+        });
+        runtime.frame(0.1);
+    }
+
+    #[test]
     fn quick_ai_attachment_glyph_paints_at_button_center() {
         let profile = tempfile::tempdir().expect("temporary profile");
         for scale in [1.0, 1.25] {

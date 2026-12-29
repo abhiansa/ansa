@@ -19,7 +19,9 @@ pub(crate) fn on_key(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool {
 }
 
 pub(crate) fn on_open_url(s: &mut Launcher, url: &str, tx: &mut Tx) {
-    s.on_open_url(url, tx);
+    if !s.demo && !s.fixture_run() {
+        s.on_open_url(url, tx);
+    }
 }
 
 fn key_text_char(key: &Key) -> Option<char> {
@@ -46,7 +48,7 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
         let runnable = s
             .deeplink_confirm
             .as_ref()
-            .is_some_and(|confirm| confirm.runnable);
+            .is_some_and(|confirm| confirm.action_label().is_some());
         match &ev.key {
             Key::Escape => s.cancel_deeplink_confirm(tx),
             Key::Enter => s.activate_deeplink_confirm(tx),

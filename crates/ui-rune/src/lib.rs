@@ -112,8 +112,14 @@ fn app_icon_resource(version: &str, development: bool, light: bool) -> u16 {
 pub fn run() -> Result<(), String> {
     rune::set_app_id("dev.ansa.launcher");
     rune::url_schemes([ansa_alpha::deeplink::SCHEME]);
+    let argv = std::env::args_os()
+        .skip(1)
+        .map(|arg| {
+            arg.into_string()
+                .map_err(|_| "Invalid desktop argument encoding.")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let args = app::LaunchArgs::from_env();
-    let argv: Vec<String> = std::env::args().skip(1).collect();
     let link_args: Vec<&String> = argv
         .iter()
         .filter(|arg| ansa_alpha::deeplink::is_deeplink_arg(arg))

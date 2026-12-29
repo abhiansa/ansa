@@ -167,6 +167,7 @@ Example `wikipedia.json`:
 | `commands[].subtitle` | Optional, up to 120 single-line characters; may contain `{query}`. |
 | `commands[].keywords` | Optional, up to 4 filter words. |
 | `commands[].requires_query` | Optional boolean (default `false`); hides the command while the query is empty. |
+| `commands[].deeplink_query` | Optional opt-in schema for [external search links](#external-search-links). |
 | `commands[].action` | `{ "type": "open_url", "url": "https://…{query}…" }` or `{ "type": "copy", "text": "…{query}…" }`. |
 
 Template rules:
@@ -180,6 +181,25 @@ Template rules:
 Limits: manifests are at most 32 KiB, at most 32 manifest files are loaded, and every query is bounded to 256 characters before an extension sees it.
 
 Malformed manifests, duplicate ids, trigger conflicts, oversized files and unreadable state are non-fatal: they appear as warnings in the Extensions manager and status line, and the launcher keeps running.
+
+### External search links
+
+An enabled declarative extension can opt a command into
+`ansa://command/?id=extension%3Awikipedia&action=search&q=Rust`. The command
+must declare `requires_query: true` and an `open_url` action with a fixed HTTPS
+URL ending in a single query field, such as
+`https://en.wikipedia.org/w/index.php?search={query}`. The extension ID and
+action ID are stable manifest IDs. Set `deeplink_query` to one of:
+
+- `{"type":"text"}` for a short public search phrase (up to 120 characters and 240 UTF-8 bytes).
+- `{"type":"integer","min":1,"max":100}` for a canonical decimal integer in an inclusive, nonnegative range.
+- `{"type":"choice","values":["articles","images"]}` for one of up to eight distinct lowercase slugs.
+
+Ansa reviews the command name, destination, and value before enabling
+**Submit**. Submission hands the encoded search to the default browser.
+The external link cannot supply the host, path, permissions, clipboard
+action, plug-in operation, or an arbitrary URL. Commands without the schema
+keep their existing behavior.
 
 ## Security, network and privacy model
 

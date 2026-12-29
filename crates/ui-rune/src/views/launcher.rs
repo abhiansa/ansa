@@ -407,6 +407,7 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     let expanded = panel_height > HEADER_HEIGHT + 2.5;
     let camera_active = s.active_feature_kind() == Some(FeatureKind::Camera);
     let show_floating_actions = expanded
+        && s.deeplink_confirm.is_none()
         && s.local.form.is_none()
         && s.setup.is_none()
         && s.detail.is_none()
@@ -438,11 +439,13 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     // Header / search row. Open Camera is edge-to-edge and draws its own
     // compact back affordance over the preview.
     let mut content = col().key("shell").w_full().h(panel_height).min_h(0.0);
-    if !camera_active && !ai_chat && !ai_frame {
+    if s.deeplink_confirm.is_none() && !camera_active && !ai_chat && !ai_frame {
         content = content.child(header(s, &t, insets, ui_scale));
     }
 
-    let body = if ai_chat {
+    let body = if s.deeplink_confirm.is_some() {
+        el()
+    } else if ai_chat {
         col()
             .key("launcher-ai-chat")
             .w_full()
@@ -514,7 +517,9 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     }
 
     // Overlays anchored inside the panel.
-    if let Some(panel_state) = &s.panel {
+    if let Some(panel_state) = &s.panel
+        && s.deeplink_confirm.is_none()
+    {
         panel = panel.child(action_panel(s, panel_state, &t, ui_scale));
     }
     if s.local.clipboard_edit.is_some() {
@@ -5600,7 +5605,8 @@ where
 
 fn deeplink_confirm_card(confirm: &crate::app::DeeplinkConfirm, t: &Theme, scale: f32) -> El {
     use crate::app::DeeplinkConfirmFocus;
-    let runnable = confirm.runnable;
+    let action_label = confirm.action_label();
+    let runnable = action_label.is_some();
     let run_focused = runnable && confirm.focus == DeeplinkConfirmFocus::Run;
     let cancel_focused = !run_focused;
     let glyph = if runnable { Icon::Link } else { Icon::Warning };
@@ -5639,9 +5645,9 @@ fn deeplink_confirm_card(confirm: &crate::app::DeeplinkConfirm, t: &Theme, scale
                 )
                 .child(
                     text(if runnable {
-                        "External command link"
+                        "External ansa link"
                     } else {
-                        "Command link"
+                        "External ansa link blocked"
                     })
                     .font(mono(10.5, 500.0))
                     .color(t.faint),
@@ -5653,7 +5659,10 @@ fn deeplink_confirm_card(confirm: &crate::app::DeeplinkConfirm, t: &Theme, scale
             .color(t.muted_text)
             .wrap(),
     );
-    if let Some(url) = &confirm.url {
+    if let Some(destination) = &confirm.destination {
+        let label = text(destination.clone())
+            .font(mono(10.5, 450.0).lh(16.0))
+            .color(t.muted_text);
         body = body.child(
             el().w_full()
                 .px(10.0)
@@ -5661,11 +5670,29 @@ fn deeplink_confirm_card(confirm: &crate::app::DeeplinkConfirm, t: &Theme, scale
                 .radius(CONTROL_RADIUS)
                 .fill(t.field)
                 .border(1.0, t.border)
+                .child(if confirm.query().is_some() {
+                    label.wrap()
+                } else {
+                    label.truncate()
+                }),
+        );
+    }
+    if let Some(query) = confirm.query() {
+        body = body.child(
+            col()
+                .w_full()
+                .px(10.0)
+                .py(8.0)
+                .gap(4.0)
+                .radius(CONTROL_RADIUS)
+                .fill(t.field)
+                .border(1.0, t.border)
+                .child(text("Search text").font(mono(10.5, 500.0)).color(t.faint))
                 .child(
-                    text(url.clone())
-                        .font(mono(10.5, 450.0).lh(16.0))
-                        .color(t.muted_text)
-                        .truncate(),
+                    text(query.to_owned())
+                        .font(sans(13.0, 450.0).lh(18.0))
+                        .color(t.text)
+                        .wrap(),
                 ),
         );
     }
@@ -5695,10 +5722,10 @@ fn deeplink_confirm_card(confirm: &crate::app::DeeplinkConfirm, t: &Theme, scale
             *t,
             |s, tx| s.cancel_deeplink_confirm(tx),
         ));
-    if runnable {
+    if let Some(label) = action_label {
         footer = footer.child(deeplink_confirm_button(
             "deeplink-run",
-            "Run",
+            label,
             true,
             run_focused,
             *t,

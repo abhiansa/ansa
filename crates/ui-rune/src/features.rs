@@ -947,7 +947,7 @@ impl Launcher {
             .registry
             .search_with(&query, self.engine.signals(), limit);
         let mut commands: Vec<Command> = results.into_iter().map(|result| result.command).collect();
-        if self.ai.config.enabled {
+        if self.ai.config.enabled && !self.deeplink_search_active {
             let mut fallbacks = self.ai_fallback_commands(&query);
             let remaining = limit.saturating_sub(commands.len());
             fallbacks.truncate(remaining.min(4));
@@ -982,6 +982,7 @@ impl Launcher {
     }
 
     pub(crate) fn on_query_changed(&mut self, tx: &mut Tx) {
+        self.deeplink_search_active = false;
         if self.ai.quick.open {
             return;
         }

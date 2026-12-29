@@ -63,7 +63,7 @@ pub(crate) struct Calculator {
 
 impl Calculator {
     pub fn is_history(&self, query: &str) -> bool {
-        history_filter(query).is_some()
+        self.query == query && history_filter(query).is_some()
     }
 
     pub fn card_visible(&self, query: &str) -> bool {
@@ -157,7 +157,11 @@ impl Calculator {
 
 impl Launcher {
     pub(crate) fn refresh_calculator(&mut self) {
-        let query = self.query.text.clone();
+        let query = if self.deeplink_search_active {
+            String::new()
+        } else {
+            self.query.text.clone()
+        };
         let state = &mut self.calculator;
         state.query.clone_from(&query);
         state.selected = true;

@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Duration, Instant};
 
+use ansa_alpha::deeplink::{Link, View};
 use ansa_core::{Engine, action_panel::ActionPanel};
 use ansa_domain::{Command, CommandId};
 use ansa_platform_api::AppEntry;
@@ -26,11 +27,12 @@ use crate::{daily, demo, smoke};
 const MAX_PENDING_DEEPLINKS: usize = 16;
 const BASE_INSTANCE_ID: &str = "dev.ansa.launcher";
 
-/// A command-link request received through `on_open_url`, in arrival order.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum DeeplinkRequest {
-    Command(CommandId),
-    Invalid(String),
+fn deeplink_settings_section(section: ansa_alpha::deeplink::Settings) -> (usize, &'static str) {
+    crate::settings::SETTINGS_SECTIONS
+        .iter()
+        .enumerate()
+        .find_map(|(index, &(label, key))| (key == section.key()).then_some((index, label)))
+        .expect("allowlisted deeplink section exists in Settings")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,15 +41,41 @@ pub(crate) enum DeeplinkConfirmFocus {
     Cancel,
 }
 
-/// The modal confirmation shown for an external `ansa:` command link.
-#[derive(Clone, Debug)]
+/// The modal confirmation shown for an external `ansa:` link.
 pub(crate) struct DeeplinkConfirm {
-    pub(crate) command_id: Option<CommandId>,
+    link: Option<Link>,
     pub(crate) title: String,
     pub(crate) detail: String,
-    pub(crate) url: Option<String>,
-    pub(crate) runnable: bool,
+    pub(crate) destination: Option<String>,
     pub(crate) focus: DeeplinkConfirmFocus,
+}
+
+impl DeeplinkConfirm {
+    pub(crate) fn action_label(&self) -> Option<&'static str> {
+        Some(match self.link.as_ref()? {
+            Link::Command(_) => "Run",
+            Link::View(_) | Link::Settings(_) => "Open",
+            Link::Search { .. } => "Search",
+            Link::ExtensionSearch { .. } => "Submit",
+        })
+    }
+
+    pub(crate) fn query(&self) -> Option<&str> {
+        match self.link.as_ref()? {
+            Link::Search { query, .. } | Link::ExtensionSearch { query, .. } => Some(query),
+            _ => None,
+        }
+    }
+
+    fn blocked(detail: &str) -> Self {
+        Self {
+            link: None,
+            title: "Link unavailable".into(),
+            detail: detail.into(),
+            destination: None,
+            focus: DeeplinkConfirmFocus::Cancel,
+        }
+    }
 }
 
 pub(crate) struct Launcher {
@@ -58,6 +86,8 @@ pub(crate) struct Launcher {
     pub(crate) engine: Engine,
     pub(crate) registry: ansa_alpha::FeatureRegistry,
     pub(crate) query: TextEdit,
+    /// Submitted external queries use search only, without typed-input shortcuts.
+    pub(crate) deeplink_search_active: bool,
     pub(crate) calculator: crate::calculator::Calculator,
     pub(crate) root_lookup: crate::root_lookup::RootLookup,
     pub(crate) feature_edit: TextEdit,
@@ -83,7 +113,7 @@ pub(crate) struct Launcher {
     pub(crate) demo_shadow_disabled: bool,
     pub(crate) setup: Option<SetupState>,
     pub(crate) panel: Option<ActionPanel>,
-    pub(crate) pending_deeplinks: VecDeque<DeeplinkRequest>,
+    pending_deeplinks: VecDeque<Result<Link, &'static str>>,
     pub(crate) deeplink_confirm: Option<DeeplinkConfirm>,
     pub(crate) deeplink_status_seq: u64,
     pub(crate) emoji: Option<crate::emoji::Picker>,
@@ -138,8 +168,8 @@ pub(crate) struct LaunchArgs {
 
 impl LaunchArgs {
     pub(crate) fn from_env() -> Self {
-        let args: Vec<String> = std::env::args().collect();
-        let has = |flag: &str| args.iter().any(|arg| arg == flag);
+        let args: Vec<_> = std::env::args_os().collect();
+        let has = |flag: &str| args.iter().any(|arg| arg.as_os_str() == flag);
         let a11y_fixture = has("--a11y-fixture");
         let interaction_smoke = cfg!(debug_assertions) && has("--interaction-smoke-test");
         let startup_smoke = !interaction_smoke && has("--smoke-test");
@@ -219,6 +249,7 @@ impl Launcher {
             engine,
             registry,
             query,
+            deeplink_search_active: false,
             calculator: crate::calculator::Calculator::default(),
             root_lookup: crate::root_lookup::RootLookup::default(),
             feature_edit,
@@ -608,6 +639,9 @@ impl Launcher {
     }
 
     pub(crate) fn launcher_height(&self) -> f32 {
+        if self.deeplink_confirm.is_some() {
+            return home::EXPANDED_HEIGHT;
+        }
         let ai_mode = self.ai.quick.launcher_mode;
         if ai_mode == crate::ai::LauncherAiMode::Chat {
             return theme::FORM_HEIGHT;
@@ -838,6 +872,10 @@ impl Launcher {
     }
 
     pub(crate) fn show_settings(&mut self, tx: &mut Tx) {
+        self.show_settings_window(None, tx);
+    }
+
+    fn show_settings_window(&mut self, deeplink_section: Option<usize>, tx: &mut Tx) {
         if self.settings_open {
             if let Some(window) = &self.settings_window {
                 window.focus();
@@ -851,7 +889,13 @@ impl Launcher {
         self.settings_open = true;
         self.suppress_focus_dismiss = true;
         self.ai_prepare_fields();
-        self.ai_refresh_cli();
+        if let Some(section) = deeplink_section {
+            self.settings.section = section;
+            self.settings.extension = None;
+            self.settings.selected_command = None;
+        } else {
+            self.ai_refresh_cli();
+        }
         self.settings.reset_open();
         self.refresh_deeplink_registration_status();
         self.deeplink_confirm = None;
@@ -957,6 +1001,7 @@ impl Launcher {
         self.visible = false;
         self.handle.hide();
         if restore && self.home.preferences.reset == ansa_storage::RootReset::Immediate {
+            self.deeplink_search_active = false;
             self.query = TextEdit::new("");
             self.feature_edit = TextEdit::new("");
             self.engine.set_query("");
@@ -1007,6 +1052,7 @@ impl Launcher {
             tx.focus_when_shown(key, false);
         }
         if self.home.preferences.reset == ansa_storage::RootReset::Immediate {
+            self.deeplink_search_active = false;
             self.query = TextEdit::new("");
             self.engine.set_query("");
             self.query.focused = true;
@@ -1329,21 +1375,6 @@ impl Launcher {
         Some(command)
     }
 
-    /// Queues one URL delivered by Rune's `on_open_url` hook. Parsing and
-    /// catalog eligibility are checked later so blocked surfaces can defer it.
-    pub(crate) fn queue_deeplink_url(&mut self, url: &str) {
-        let request = match ansa_alpha::deeplink::parse(url) {
-            Ok(id) => DeeplinkRequest::Command(id),
-            Err(error) => DeeplinkRequest::Invalid(format!(
-                "This link isn't a valid ansa: command link ({error})."
-            )),
-        };
-        if self.pending_deeplinks.len() >= MAX_PENDING_DEEPLINKS {
-            self.pending_deeplinks.pop_front();
-        }
-        self.pending_deeplinks.push_back(request);
-    }
-
     fn deeplink_blocked(&self) -> bool {
         self.settings_open
             || self.setup.is_some()
@@ -1376,102 +1407,119 @@ impl Launcher {
         let Some(request) = self.pending_deeplinks.pop_front() else {
             return false;
         };
-        self.present_deeplink(request, tx);
+        self.deeplink_confirm = Some(match request {
+            Ok(link) => self.review_deeplink(link),
+            Err(message) => DeeplinkConfirm::blocked(message),
+        });
+        self.show_launcher_for_deeplink(tx);
         true
     }
 
-    fn present_deeplink(&mut self, request: DeeplinkRequest, tx: &mut Tx) {
-        self.panel = None;
-        self.detail = None;
-        self.emoji = None;
-        self.action_edit = TextEdit::new("");
-        let confirm = match request {
-            DeeplinkRequest::Command(id) => {
-                if let Some(command) = self.resolve_linkable_root_command(&id) {
-                    let url = ansa_alpha::deeplink::command_url(&command).unwrap_or_default();
-                    DeeplinkConfirm {
-                        command_id: Some(id),
-                        title: command.title.clone(),
-                        detail: "A link is asking ansa to run this command. Nothing runs until you choose Run.".to_owned(),
-                        url: Some(url),
-                        runnable: true,
-                        focus: DeeplinkConfirmFocus::Cancel,
-                    }
-                } else {
-                    let known = self.resolve_any_root_command(&id);
-                    let title = known
-                        .as_ref()
-                        .map(|command| command.title.clone())
-                        .unwrap_or_else(|| "Command unavailable".to_owned());
-                    let detail = match known {
-                        Some(command) if !ansa_alpha::deeplink::is_linkable(&command) => {
-                            format!(
-                                "“{}” can't be opened from an external command link.",
-                                command.title
-                            )
-                        }
-                        Some(_) => "This command isn't available in the current profile right now."
-                            .to_owned(),
-                        None => {
-                            "This link points to a command that isn't in this profile's catalog."
-                                .to_owned()
-                        }
-                    };
-                    DeeplinkConfirm {
-                        command_id: Some(id),
-                        title,
-                        detail,
-                        url: None,
-                        runnable: false,
-                        focus: DeeplinkConfirmFocus::Cancel,
-                    }
-                }
+    fn review_deeplink(&self, link: Link) -> DeeplinkConfirm {
+        let (title, detail, destination) = match &link {
+            Link::Command(id) => {
+                let Some(command) = self.resolve_linkable_root_command(id) else {
+                    return DeeplinkConfirm::blocked(
+                        "This command can't be opened by a link in this profile.",
+                    );
+                };
+                let destination = ansa_alpha::deeplink::command_url(&command);
+                (
+                    command.title,
+                    "Nothing runs until you choose Run.",
+                    destination,
+                )
             }
-            DeeplinkRequest::Invalid(message) => DeeplinkConfirm {
-                command_id: None,
-                title: "Invalid command link".to_owned(),
-                detail: message,
-                url: None,
-                runnable: false,
-                focus: DeeplinkConfirmFocus::Cancel,
-            },
+            Link::View(view) => {
+                let title = match view {
+                    View::Launcher => "Launcher",
+                    View::Extensions => "Extensions",
+                };
+                (title.into(), "Open this launcher view?", None)
+            }
+            Link::Settings(section) => {
+                let (_, label) = deeplink_settings_section(*section);
+                (
+                    format!("Settings · {label}"),
+                    "Open this Settings section?",
+                    None,
+                )
+            }
+            Link::Search { query, provider } => {
+                if let Some(provider) = provider
+                    && self.root_lookup.deeplink_query(*provider, query).is_none()
+                {
+                    return DeeplinkConfirm::blocked(
+                        "The search filter is disabled or the value is invalid.",
+                    );
+                }
+                let title = provider.map_or_else(
+                    || "Launcher Search".to_owned(),
+                    |filter| {
+                        format!(
+                            "{} · {}",
+                            filter.label(),
+                            self.root_lookup.deeplink_provider(filter)
+                        )
+                    },
+                );
+                let detail = if provider.is_some() {
+                    "Search using the currently configured provider? The query is sent only after you choose Search."
+                } else {
+                    "Search the launcher for this text?"
+                };
+                (title, detail, None)
+            }
+            Link::ExtensionSearch { id, action, query } => {
+                let Some(command) = self.resolve_linkable_root_command(id) else {
+                    return DeeplinkConfirm::blocked(
+                        "This extension isn't available in this profile.",
+                    );
+                };
+                let Some((title, endpoint)) =
+                    self.extensions
+                        .review_deeplink_search(id.local(), action, query)
+                else {
+                    return DeeplinkConfirm::blocked(
+                        "This extension doesn't accept the supplied search argument.",
+                    );
+                };
+                (
+                    format!("{} · {}", command.title, title.replace("{query}", "…")),
+                    "Submit the search to this address in your browser?",
+                    Some(endpoint.to_owned()),
+                )
+            }
         };
-        self.deeplink_confirm = Some(confirm);
-        self.show_launcher_for_deeplink(tx);
+        DeeplinkConfirm {
+            link: Some(link),
+            title,
+            detail: detail.into(),
+            destination,
+            focus: DeeplinkConfirmFocus::Cancel,
+        }
     }
 
     fn show_launcher_for_deeplink(&mut self, tx: &mut Tx) {
-        if !self.visible {
-            self.summon(tx);
-        } else {
-            self.handle.open();
-            self.handle.focus();
-            self.activate_native_window();
-        }
+        // Do not use summon(): it can reset the existing search and capture a
+        // paste target. Showing the review only changes window visibility.
+        self.handle.open();
+        self.handle.focus();
+        self.activate_native_window();
         self.visible = true;
-        if self.local.mode.is_none() && self.local.form.is_none() {
-            self.query.focused = true;
-            tx.focus("search", false);
-        }
         self.sync_window_height(tx);
     }
 
-    fn show_blocked_deeplink(&mut self, command_id: Option<CommandId>, detail: &str) {
-        self.deeplink_confirm = Some(DeeplinkConfirm {
-            command_id,
-            title: "Command link blocked".to_owned(),
-            detail: detail.to_owned(),
-            url: None,
-            runnable: false,
-            focus: DeeplinkConfirmFocus::Cancel,
-        });
+    fn show_blocked_deeplink(&mut self, detail: &str, tx: &mut Tx) {
+        self.deeplink_confirm = Some(DeeplinkConfirm::blocked(detail));
+        self.sync_window_height(tx);
     }
 
     pub(crate) fn set_deeplink_confirm_focus(&mut self, focus: DeeplinkConfirmFocus) {
         let Some(confirm) = self.deeplink_confirm.as_mut() else {
             return;
         };
-        if focus == DeeplinkConfirmFocus::Run && !confirm.runnable {
+        if focus == DeeplinkConfirmFocus::Run && confirm.link.is_none() {
             return;
         }
         confirm.focus = focus;
@@ -1481,7 +1529,7 @@ impl Launcher {
         let Some(confirm) = self.deeplink_confirm.as_mut() else {
             return;
         };
-        if !confirm.runnable {
+        if confirm.link.is_none() {
             confirm.focus = DeeplinkConfirmFocus::Cancel;
             return;
         }
@@ -1492,10 +1540,9 @@ impl Launcher {
     }
 
     pub(crate) fn activate_deeplink_confirm(&mut self, tx: &mut Tx) {
-        let run = self
-            .deeplink_confirm
-            .as_ref()
-            .is_some_and(|confirm| confirm.runnable && confirm.focus == DeeplinkConfirmFocus::Run);
+        let run = self.deeplink_confirm.as_ref().is_some_and(|confirm| {
+            confirm.link.is_some() && confirm.focus == DeeplinkConfirmFocus::Run
+        });
         if run {
             self.run_deeplink_confirm(tx);
         } else {
@@ -1522,44 +1569,102 @@ impl Launcher {
         let Some(confirm) = self.deeplink_confirm.take() else {
             return;
         };
-        if !confirm.runnable {
-            return;
-        }
-        let Some(id) = confirm.command_id else {
+        let Some(link) = confirm.link else {
             return;
         };
         if self.deeplink_blocked() {
             self.show_blocked_deeplink(
-                Some(id),
                 "Finish setup, close Settings, or wait for the current task before opening this link.",
+                tx,
             );
-            self.sync_window_height(tx);
             return;
         }
-        let Some(command) = self.resolve_linkable_root_command(&id) else {
-            let title = self
-                .resolve_any_root_command(&id)
-                .map(|command| command.title)
-                .unwrap_or_else(|| "Command unavailable".to_owned());
-            self.deeplink_confirm = Some(DeeplinkConfirm {
-                command_id: Some(id),
-                title,
-                detail:
-                    "This command is no longer available in this profile, so the link wasn't run."
-                        .to_owned(),
-                url: None,
-                runnable: false,
-                focus: DeeplinkConfirmFocus::Cancel,
-            });
-            self.sync_window_height(tx);
-            return;
-        };
         self.panel = None;
         self.detail = None;
         self.emoji = None;
         self.action_edit = TextEdit::new("");
-        self.execute_root_command(&command, tx);
+        match link {
+            Link::Command(id) => {
+                if let Some(command) = self.resolve_linkable_root_command(&id) {
+                    if command.title == confirm.title {
+                        self.execute_root_command(&command, tx);
+                    } else {
+                        self.show_blocked_deeplink(
+                            "The command changed. Open the link again to review it.",
+                            tx,
+                        );
+                    }
+                } else {
+                    self.show_blocked_deeplink("This command is no longer available.", tx);
+                }
+            }
+            Link::View(View::Launcher) => self.submit_deeplink_search("", false, tx),
+            Link::View(View::Extensions) => self.enter_extension_manager("", tx),
+            Link::Settings(section) => {
+                self.show_settings_window(Some(deeplink_settings_section(section).0), tx)
+            }
+            Link::Search {
+                query,
+                provider: None,
+            } => self.submit_deeplink_search(&query, false, tx),
+            Link::Search {
+                query,
+                provider: Some(provider),
+            } => {
+                if let Some(input) = self.root_lookup.deeplink_query(provider, &query) {
+                    self.submit_deeplink_search(&input, true, tx);
+                } else {
+                    self.show_blocked_deeplink("This search filter is no longer available.", tx);
+                }
+            }
+            Link::ExtensionSearch { id, action, query } => {
+                let url = self.resolve_linkable_root_command(&id).and_then(|_| {
+                    self.extensions.submit_deeplink_search(
+                        id.local(),
+                        &action,
+                        &query,
+                        confirm.destination.as_deref()?,
+                    )
+                });
+                if let Some(url) = url {
+                    if ansa_platform_api::open_url(&url).is_ok() {
+                        self.dismiss(true);
+                    } else {
+                        self.show_blocked_deeplink(
+                            "Couldn't open the extension search in your browser.",
+                            tx,
+                        );
+                    }
+                } else {
+                    self.show_blocked_deeplink(
+                        "This extension search changed or is no longer available.",
+                        tx,
+                    );
+                }
+            }
+        }
         self.sync_window_height(tx);
+    }
+
+    fn submit_deeplink_search(&mut self, query: &str, lookup: bool, tx: &mut Tx) {
+        self.deeplink_search_active = !query.is_empty();
+        self.query = TextEdit::new(query);
+        self.query.focused = true;
+        tx.focus_when_shown("search", false);
+        self.home_selected = 0;
+        // This is data for a search, not launcher syntax. Do not route it
+        // through the typed-input path, which recognizes feature and AI prefixes.
+        self.root_lookup.update(
+            if lookup { query } else { "" },
+            self.demo || self.fixture_run(),
+        );
+        self.refresh_calculator();
+        if let Some(delay) = self.root_lookup.wake_delay() {
+            tx.wake_after(delay);
+        }
+        let token = self.engine.set_query(query);
+        self.refresh_provider_results(token);
+        self.engine.clear_selection();
     }
 
     /// Brings back the running launcher when a normal app launch is forwarded
@@ -1585,7 +1690,11 @@ impl Launcher {
     }
 
     pub(crate) fn on_open_url(&mut self, url: &str, tx: &mut Tx) {
-        self.queue_deeplink_url(url);
+        let request = ansa_alpha::deeplink::parse(url);
+        if self.pending_deeplinks.len() >= MAX_PENDING_DEEPLINKS {
+            self.pending_deeplinks.pop_front();
+        }
+        self.pending_deeplinks.push_back(request);
         self.process_pending_deeplinks(tx);
     }
 
@@ -1748,7 +1857,8 @@ impl Launcher {
             changed = true;
         }
         // Clipboard capture on a low-frequency cadence.
-        if !self.demo
+        if self.deeplink_confirm.is_none()
+            && !self.demo
             && !self.fixture_run()
             && self.local.clipboard_settings.enabled
             && self.last_clipboard_poll.elapsed() >= Duration::from_millis(700)
@@ -1855,6 +1965,7 @@ impl Launcher {
             };
         let lookup_wake = if self.visible
             && !self.settings_open
+            && self.deeplink_confirm.is_none()
             && !self.ai.quick.open
             && self.setup.is_none()
             && self.active_feature_kind().is_none()

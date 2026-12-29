@@ -5,6 +5,7 @@ mod providers;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use ansa_alpha::deeplink::SearchProvider;
 use rune::{SecretInput, SecretString, Tx};
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -272,6 +273,23 @@ impl Default for RootLookup {
 }
 
 impl RootLookup {
+    pub(crate) fn deeplink_provider(&self, filter: SearchProvider) -> &'static str {
+        match filter {
+            SearchProvider::Weather => "Open-Meteo",
+            SearchProvider::Flight => Provider::Aviationstack.label(),
+            SearchProvider::Stock => match self.preferences.stock_provider {
+                StockProvider::Yahoo => "Yahoo Finance",
+                StockProvider::Finnhub => Provider::Finnhub.label(),
+            },
+        }
+    }
+
+    pub(crate) fn deeplink_query(&self, provider: SearchProvider, value: &str) -> Option<String> {
+        let input = format!("{}{value}", provider.prefix());
+        Query::parse(&input, &self.preferences)?;
+        Some(input)
+    }
+
     fn invalidate(&mut self, affected: impl Fn(&Query) -> bool) {
         self.cache.retain(|(query, _, _)| !affected(query));
         if self.query.as_ref().is_some_and(affected) {
@@ -392,6 +410,9 @@ impl Launcher {
             if remove { "removed" } else { "saved" }
         );
         state.credential_revision = state.credential_revision.wrapping_add(1);
+        if self.deeplink_search_active {
+            state.update("", false);
+        }
         let stock_provider = state.preferences.stock_provider;
         state.invalidate(|query| query.credential_provider(stock_provider) == Some(provider));
     }
@@ -402,6 +423,9 @@ impl Launcher {
             return;
         }
         state.preferences.stock_provider = provider;
+        if self.deeplink_search_active {
+            state.update("", false);
+        }
         state.invalidate(|query| matches!(query, Query::Stock(_)));
         state.key_notice.clear();
         if let Some(driver) = &self.driver
@@ -426,15 +450,20 @@ impl Launcher {
         {
             self.status = format!("Couldn't save Root Search preferences: {error}");
         }
-        let fixture = self.demo || self.fixture_run();
-        self.root_lookup.update(&self.query.text, fixture);
-        self.refresh_calculator();
+        if self.deeplink_search_active {
+            self.root_lookup.update("", false);
+        } else {
+            let fixture = self.demo || self.fixture_run();
+            self.root_lookup.update(&self.query.text, fixture);
+            self.refresh_calculator();
+        }
         self.sync_window_height(tx);
     }
 
     pub(crate) fn poll_root_lookup(&mut self) {
         if !self.visible
             || self.settings_open
+            || self.deeplink_confirm.is_some()
             || self.active_feature_kind().is_some()
             || self.ai.quick.launcher_mode.shows_frame()
             || self.setup.is_some()
