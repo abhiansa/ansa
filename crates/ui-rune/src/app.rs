@@ -285,6 +285,7 @@ impl Launcher {
             camera_dialog: None,
             next_camera_dialog_id: 0,
         };
+        launcher.capture_insertion_target();
         launcher.load(args);
         if cfg!(target_os = "macos") {
             launcher.sync_native_appearance();
@@ -375,11 +376,6 @@ impl Launcher {
         #[cfg(any(target_os = "linux", target_os = "macos"))]
         self.load_unix_window_commands();
         self.refresh_ai_commands();
-        if !self.demo && !self.fixture_run() {
-            self.local.invocation = self.local.invocation.wrapping_add(1);
-            self.local.insertion_target =
-                ansa_platform_api::insertion::capture_insertion_target(None, self.local.invocation);
-        }
         self.refresh_home();
         if self.demo {
             for (url, preview) in demo::link_previews() {
@@ -1020,7 +1016,7 @@ impl Launcher {
     }
 
     pub(crate) fn capture_insertion_target(&mut self) {
-        if self.demo || self.fixture_run() {
+        if self.fixture_run() {
             return;
         }
         self.local.invocation = self.local.invocation.wrapping_add(1);
