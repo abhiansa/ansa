@@ -30,11 +30,11 @@ use crate::views::clipboard::{
 use crate::views::scripts::{ConsoleStream, ScriptsMode};
 use crate::views::snippets::SnippetMode;
 
-fn sans(size: f32, weight: f32) -> TextStyle {
+pub(super) fn sans(size: f32, weight: f32) -> TextStyle {
     TextStyle::new(size, weight)
 }
 
-fn mono(size: f32, weight: f32) -> TextStyle {
+pub(super) fn mono(size: f32, weight: f32) -> TextStyle {
     TextStyle::new(size, weight).mono()
 }
 
@@ -1097,8 +1097,12 @@ fn launcher_ai_attachment_count(s: &Launcher, t: &Theme) -> Option<El> {
 
 fn root_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
     let query = s.query.text.trim();
-    if let ansa_core::query::QueryRoute::Calculator(result) = ansa_core::query::route_query(query) {
-        return calculator_view(query, result, s, t);
+    if s.calculator.is_history(query) {
+        let mut rows = super::calculator::history_rows(s, *t);
+        if s.calculator.card_visible(&s.query.text) {
+            rows.insert(0, super::calculator::card(s, *t));
+        }
+        return list_shell(rows);
     }
     if query.is_empty() {
         return home_view(s, t, scale);
@@ -1275,9 +1279,17 @@ fn command_row(
 
 fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
     let results = s.engine.results();
-    let selected_index = s.engine.selected_index();
     let mut rows = Vec::new();
-    if results.is_empty() {
+    let has_calculation = s.calculator.card_visible(&s.query.text);
+    let selected_index = if has_calculation && s.calculator.selected {
+        None
+    } else {
+        s.engine.selected_index()
+    };
+    if has_calculation {
+        rows.push(super::calculator::card(s, *t));
+    }
+    if results.is_empty() && !has_calculation {
         rows.push(empty_state(
             "No results",
             "Try a different word or type = for calculator.",
@@ -1334,6 +1346,7 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                     else {
                         return;
                     };
+                    s.calculator.selected = false;
                     s.engine.select_index(index);
                     let Some(command) = s.engine.selected().cloned() else {
                         return;
@@ -1374,45 +1387,6 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
         );
     }
     list_shell(rows)
-}
-
-fn calculator_view(
-    query: &str,
-    result: Result<ansa_core::calculator::CalcResult, ansa_core::calculator::CalcError>,
-    _s: &Launcher,
-    t: &Theme,
-) -> El {
-    let (display, is_error) = match &result {
-        Ok(value) => (value.format(), false),
-        Err(error) => (error.to_string(), true),
-    };
-    let expression = query.trim_start_matches('=').trim().to_owned();
-    col()
-        .key("calculator")
-        .w_full()
-        .h_full()
-        .padding(32.0)
-        .gap(8.0)
-        .justify_center()
-        .child(
-            text(format!("= {expression}"))
-                .font(mono(14.0, 450.0))
-                .color(t.muted_text),
-        )
-        .child(
-            text(display)
-                .font(mono(44.0, 500.0).lh(52.0))
-                .color(if is_error { t.danger } else { t.text }),
-        )
-        .child(
-            text(if is_error {
-                "Check the expression and try again.".to_owned()
-            } else {
-                format!("Press {} to copy the result", platform_ui::enter_key())
-            })
-            .font(sans(12.5, 450.0))
-            .color(t.muted_text),
-        )
 }
 
 fn emoji_view(s: &Launcher, t: &Theme) -> El {
@@ -1620,6 +1594,10 @@ fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
         }
     } else if s.emoji_query.is_some() {
         (Icon::Search, "Search emoji".to_owned())
+    } else if s.calculator.is_history(&s.query.text) {
+        (Icon::Calculator, "Calculator History".to_owned())
+    } else if s.calculator.selected && s.calculator.card_visible(&s.query.text) {
+        (Icon::Calculator, "Calculator".to_owned())
     } else {
         (Icon::Search, "Search ansa".to_owned())
     };
@@ -4968,6 +4946,13 @@ fn action_icon(action: ansa_core::action_panel::ActionId, camera: bool) -> Icon 
     match action {
         Id::Primary => Icon::Open,
         Id::CopyTarget | Id::CopyName => Icon::Copy,
+        Id::CalculatorCopyExpression
+        | Id::CalculatorCopyCalculation
+        | Id::CalculatorCopyColor(_) => Icon::Copy,
+        Id::CalculatorUseAnswer => Icon::Right,
+        Id::CalculatorRefreshRates => Icon::Refresh,
+        Id::CalculatorHistory => Icon::Calculator,
+        Id::CalculatorDeleteEntry | Id::CalculatorClearHistory => Icon::Trash,
         Id::RevealApplication | Id::RevealFile | Id::OpenApplicationWorkingDirectory => {
             Icon::Folder
         }

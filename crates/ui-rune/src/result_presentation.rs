@@ -14,6 +14,13 @@ pub(crate) struct Presentation {
 }
 
 pub(crate) fn command(command: &Command) -> Presentation {
+    if command.id.as_str() == crate::calculator::HISTORY_COMMAND {
+        return Presentation {
+            glyph: Icon::Calculator,
+            category: "Command",
+            primary: Some("Open Calculator History"),
+        };
+    }
     if command.id.namespace() == crate::file_search::NAMESPACE {
         return Presentation {
             glyph: Icon::Doc,

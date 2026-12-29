@@ -51,6 +51,9 @@ pub(crate) const CHIP_RADIUS: f32 = 8.0;
 pub(crate) const KEYCAP_RADIUS: f32 = 6.0;
 /// Result row heights.
 pub(crate) const ROW_HEIGHT: f32 = 48.0;
+pub(crate) const CALCULATOR_CARD_HEIGHT: f32 = 96.0;
+pub(crate) const CONVERSION_CARD_HEIGHT: f32 = 152.0;
+pub(crate) const TIME_CONVERSION_CARD_HEIGHT: f32 = 182.0;
 
 pub(crate) fn rgb(hex: u32) -> Color {
     Color::srgb(hex)

@@ -1080,6 +1080,22 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
                     t,
                 ))
                 .child(card(
+                    vec![segmented(
+                        "Calculator number format",
+                        "System uses your regional separators. English uses a decimal point.",
+                        [
+                            ("System", !s.calculator.english_numbers, |s, _| {
+                                s.set_calculator_number_format(false)
+                            }),
+                            ("English", s.calculator.english_numbers, |s, _| {
+                                s.set_calculator_number_format(true)
+                            }),
+                        ],
+                        t,
+                    )],
+                    t,
+                ))
+                .child(card(
                     vec![
                         status_line("Applications", &s.settings_summary().applications, t),
                         status_line("Appearance", &s.settings_summary().appearance, t),

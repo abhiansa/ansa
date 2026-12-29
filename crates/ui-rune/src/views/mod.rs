@@ -3,6 +3,7 @@
 pub(crate) mod agents;
 pub(crate) mod ai;
 pub(crate) mod ai_settings;
+pub(crate) mod calculator;
 pub(crate) mod camera;
 pub(crate) mod clipboard;
 pub(crate) mod disk_usage;

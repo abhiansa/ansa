@@ -1,7 +1,6 @@
 //! Keyboard routing for the launcher window.
 
 use ansa_core::action_panel::{ActionEntry, ActionId, ActionPanel, PanelTarget};
-use ansa_core::query::{QueryRoute, route_query};
 use ansa_domain::CommandId;
 use ansa_platform_api::window::WindowAction;
 use rune::{Key, KeyEvent, Tx};
@@ -264,7 +263,7 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                 return true;
             }
             if lower == 'c' && ev.mods.shift && s.panel.is_none() {
-                copy_target(s);
+                copy_target(s, tx);
                 return true;
             }
         }
@@ -547,6 +546,7 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
         }
         Key::Tab
             if s.ai.config.enabled
+                && s.calculator.time.is_none()
                 && !ev.mods.shift
                 && !ev.mods.ctrl
                 && !ev.mods.alt
@@ -565,10 +565,11 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
             true
         }
         Key::PageDown => {
-            if s.query.text.is_empty() {
-                for _ in 0..8 {
-                    navigate(s, 1, tx);
-                }
+            if s.query.text.is_empty()
+                || calculator_target(s)
+                || s.calculator.card_visible(&s.query.text)
+            {
+                navigate(s, 8, tx);
             } else {
                 s.engine.page_down();
                 s.home_selected = 0;
@@ -576,10 +577,11 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
             true
         }
         Key::PageUp => {
-            if s.query.text.is_empty() {
-                for _ in 0..8 {
-                    navigate(s, -1, tx);
-                }
+            if s.query.text.is_empty()
+                || calculator_target(s)
+                || s.calculator.card_visible(&s.query.text)
+            {
+                navigate(s, -8, tx);
             } else {
                 s.engine.page_up();
             }
@@ -594,7 +596,32 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
             true
         }
         Key::Enter => {
-            activate(s, tx);
+            if ctrl && calculator_target(s) {
+                let action = if s.calculator.history_entry_selected(&s.query.text) {
+                    ActionId::CalculatorCopyExpression
+                } else if ev.mods.shift {
+                    ActionId::CalculatorCopyCalculation
+                } else {
+                    ActionId::CalculatorUseAnswer
+                };
+                s.calculator_action(action, tx);
+            } else {
+                activate(s, tx);
+            }
+            true
+        }
+        _ if ctrl
+            && key_text_char(&ev.key).is_some_and(|ch| ch.eq_ignore_ascii_case(&'x'))
+            && s.calculator.is_history(&s.query.text) =>
+        {
+            s.calculator_action(
+                if ev.mods.shift {
+                    ActionId::CalculatorClearHistory
+                } else {
+                    ActionId::CalculatorDeleteEntry
+                },
+                tx,
+            );
             true
         }
         _ => false,
@@ -662,18 +689,47 @@ fn navigate(s: &mut Launcher, delta: i32, tx: &mut Tx) {
         tx.scroll_into_view_in("list", format!("home-row-{}", s.home_selected));
         return;
     }
-    if matches!(route_query(&s.query.text), QueryRoute::Search) {
-        let count = s
-            .engine
-            .results()
-            .len()
-            .min(crate::views::launcher::MAX_SEARCH_RESULTS);
+    if s.calculator.is_history(&s.query.text) {
+        let count = s.calculator.history_rows(&s.query.text).count();
         if count == 0 {
             return;
         }
-        let current = s.engine.selected_index().unwrap_or(0).min(count - 1) as i64;
-        let next = (current + i64::from(delta)).clamp(0, count as i64 - 1) as usize;
-        s.engine.select_index(next);
+        let card = s.calculator.card_visible(&s.query.text);
+        let current = if card && s.calculator.selected {
+            -1
+        } else {
+            s.calculator.history_index as i64
+        };
+        let next = (current + i64::from(delta)).clamp(if card { -1 } else { 0 }, count as i64 - 1);
+        s.calculator.selected = next == -1;
+        if next == -1 {
+            tx.scroll_into_view_in("list", "calculator");
+        } else {
+            s.calculator.history_index = next as usize;
+            tx.scroll_into_view_in("list", format!("calculator-history-{next}"));
+        }
+        return;
+    }
+    let count = s
+        .engine
+        .results()
+        .len()
+        .min(crate::views::launcher::MAX_SEARCH_RESULTS);
+    if count == 0 {
+        return;
+    }
+    let card = s.calculator.card_visible(&s.query.text);
+    let current = if card && s.calculator.selected {
+        -1
+    } else {
+        s.engine.selected_index().unwrap_or(0).min(count - 1) as i64
+    };
+    let next = (current + i64::from(delta)).clamp(if card { -1 } else { 0 }, count as i64 - 1);
+    s.calculator.selected = next == -1;
+    if next == -1 {
+        tx.scroll_into_view_in("list", "calculator");
+    } else {
+        s.engine.select_index(next as usize);
         tx.scroll_into_view_in("list", format!("result-{next}"));
     }
 }
@@ -708,6 +764,24 @@ fn navigate_edge(s: &mut Launcher, first: bool, tx: &mut Tx) {
         }
         return;
     }
+    if s.calculator.is_history(&s.query.text) {
+        let count = s.calculator.history_rows(&s.query.text).count();
+        if s.calculator.card_visible(&s.query.text) && (first || count == 0) {
+            s.calculator.selected = true;
+            tx.scroll_into_view_in("list", "calculator");
+            return;
+        }
+        let index = if first { 0 } else { count.saturating_sub(1) };
+        s.calculator.selected = false;
+        s.calculator.history_index = index;
+        tx.scroll_into_view_in("list", format!("calculator-history-{index}"));
+        return;
+    }
+    if first && s.calculator.card_visible(&s.query.text) {
+        s.calculator.selected = true;
+        tx.scroll_into_view_in("list", "calculator");
+        return;
+    }
     let count = s
         .engine
         .results()
@@ -715,6 +789,7 @@ fn navigate_edge(s: &mut Launcher, first: bool, tx: &mut Tx) {
         .min(crate::views::launcher::MAX_SEARCH_RESULTS);
     if count > 0 {
         let index = if first { 0 } else { count - 1 };
+        s.calculator.selected = false;
         s.engine.select_index(index);
         tx.scroll_into_view_in("list", format!("result-{index}"));
     }
@@ -750,22 +825,8 @@ pub(crate) fn activate(s: &mut Launcher, tx: &mut Tx) {
         }
         return;
     }
-    if let QueryRoute::Calculator(result) = route_query(&query) {
-        match result {
-            Ok(value) => {
-                let formatted = value.format();
-                match s.copy_text(&formatted) {
-                    Ok(()) => {
-                        s.status = format!("Copied {formatted}");
-                        if let Ok(id) = CommandId::new("calculator:result") {
-                            s.record_use(&id);
-                        }
-                    }
-                    Err(error) => s.status = format!("Copy failed: {error}"),
-                }
-            }
-            Err(error) => s.status = format!("Calculator: {error}"),
-        }
+    if calculator_target(s) {
+        s.calculator_action(ActionId::Primary, tx);
         return;
     }
     if let Some(command) = s.engine.selected().cloned() {
@@ -773,14 +834,15 @@ pub(crate) fn activate(s: &mut Launcher, tx: &mut Tx) {
     }
 }
 
-fn copy_target(s: &mut Launcher) {
-    let query = s.query.text.clone();
-    if let QueryRoute::Calculator(Ok(value)) = route_query(&query) {
-        let formatted = value.format();
-        match s.copy_text(&formatted) {
-            Ok(()) => s.status = format!("Copied {formatted}"),
-            Err(error) => s.status = format!("Copy failed: {error}"),
-        }
+fn calculator_target(s: &Launcher) -> bool {
+    s.active_feature_kind().is_none()
+        && (s.calculator.is_history(&s.query.text)
+            || (s.calculator.selected && s.calculator.card_visible(&s.query.text)))
+}
+
+fn copy_target(s: &mut Launcher, tx: &mut Tx) {
+    if calculator_target(s) {
+        s.calculator_action(ActionId::CopyTarget, tx);
         return;
     }
     let command = if s.query.text.trim().is_empty() {
@@ -1199,13 +1261,11 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
         return;
     }
     let query = s.query.text.clone();
-    let calculator = matches!(route_query(&query), QueryRoute::Calculator(_));
-    if calculator {
-        if !matches!(route_query(&query), QueryRoute::Calculator(Ok(_))) {
-            s.status = "No calculator result to act on".to_owned();
+    if calculator_target(s) {
+        let entries = s.calculator.actions(&query);
+        if entries.is_empty() {
             return;
         }
-        let entries = vec![ActionEntry::new(ActionId::Primary, "Copy Result")];
         let target = PanelTarget::Calculator {
             expression: query,
             token: s.engine.query_token(),
@@ -1548,6 +1608,14 @@ fn execute_action_id(s: &mut Launcher, action: Option<ActionId>, target: PanelTa
         focus_feature_or_search(s, tx);
         return;
     }
+    if matches!(target, PanelTarget::Calculator { .. }) {
+        s.panel = None;
+        if let Some(action) = action {
+            s.calculator_action(action, tx);
+        }
+        tx.focus("search", false);
+        return;
+    }
     if let Some((_, entries)) = feature_action_entries(s)
         && !entries.iter().any(|entry| Some(entry.id) == action)
     {
@@ -1647,7 +1715,7 @@ fn dispatch_action(s: &mut Launcher, action: Option<ActionId>, target: PanelTarg
                         }
                     }
                 }
-                _ => copy_target(s),
+                _ => copy_target(s, tx),
             }
         }
         Some(ActionId::RevealFile) => {

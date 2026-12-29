@@ -58,6 +58,7 @@ pub(crate) struct Launcher {
     pub(crate) engine: Engine,
     pub(crate) registry: ansa_alpha::FeatureRegistry,
     pub(crate) query: TextEdit,
+    pub(crate) calculator: crate::calculator::Calculator,
     pub(crate) feature_edit: TextEdit,
     pub(crate) action_edit: TextEdit,
     pub(crate) alias_edit: TextEdit,
@@ -220,6 +221,7 @@ impl Launcher {
             engine,
             registry,
             query,
+            calculator: crate::calculator::Calculator::default(),
             feature_edit,
             action_edit,
             alias_edit,
@@ -309,6 +311,7 @@ impl Launcher {
             }
         };
         self.driver = driver;
+        self.load_calculator_preferences();
         self.load_file_search();
         self.ai_load();
         if let Some(driver) = self.driver.as_ref() {
@@ -461,6 +464,12 @@ impl Launcher {
     }
 
     pub(crate) fn replace_catalog(&mut self, mut commands: Vec<Command>) {
+        if !commands
+            .iter()
+            .any(|command| command.id.as_str() == crate::calculator::HISTORY_COMMAND)
+        {
+            commands.push(crate::calculator::history_command());
+        }
         commands.retain(|command| {
             !matches!(command.kind, ansa_domain::CommandKind::Application { .. })
                 || !self
@@ -619,6 +628,22 @@ impl Launcher {
         }
         if self.setup.is_some() || self.local.mode.is_some() || self.detail.is_some() {
             return home::EXPANDED_HEIGHT;
+        }
+        if self.panel.is_none()
+            && self.emoji_query.is_none()
+            && !self.calculator.is_history(&self.query.text)
+            && self.calculator.card_visible(&self.query.text)
+            && self.engine.results().is_empty()
+        {
+            let card = if self.calculator.time.is_some() {
+                theme::TIME_CONVERSION_CARD_HEIGHT
+            } else if matches!(&self.calculator.card, Some(ansa_core::inline_calculator::ResultCard::Answer(answer)) if answer.conversion.is_some())
+            {
+                theme::CONVERSION_CARD_HEIGHT
+            } else {
+                theme::CALCULATOR_CARD_HEIGHT
+            };
+            return theme::HEADER_HEIGHT + card + theme::FLOATING_FOOTER_CLEARANCE + 12.0;
         }
         self.presentation(false).height()
     }

@@ -43,6 +43,11 @@ pub(crate) const APERTURE_TWO_TONE: RuneIcon = RuneIcon::svg(
     include_str!("../assets/icons/two-tone/aperture.svg"),
 );
 
+pub(crate) const ARROW_RIGHT_LEFT_3: RuneIcon = RuneIcon::svg(
+    "arrow-right-left-3",
+    include_str!("../assets/icons/arrow-right-left-3.svg"),
+);
+
 glyphs! {
     Search => ("search", SEARCH, SEARCH_FILL),
     Back => ("back", BACK, BACK_FILL),

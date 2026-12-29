@@ -11,6 +11,7 @@ use rune::CloseResponse;
 
 mod ai;
 mod app;
+mod calculator;
 mod confetti;
 mod daily;
 mod demo;

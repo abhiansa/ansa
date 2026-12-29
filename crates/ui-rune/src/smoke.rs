@@ -132,14 +132,21 @@ pub(crate) fn run(s: &mut Launcher, tx: &mut Tx) {
         );
     }
     // Query routing.
-    s.query = rune::TextEdit::new("=2+2");
+    s.query = rune::TextEdit::new("10kg + 500g to g");
     s.on_query_changed(tx);
     check(
         "calculator query routes",
-        matches!(
-            ansa_core::query::route_query(&s.query.text),
-            ansa_core::query::QueryRoute::Calculator(Ok(_))
-        ),
+        matches!(&s.calculator.card,
+            Some(ansa_core::inline_calculator::ResultCard::Answer(answer)) if answer.display == "10,500 g"),
+    );
+    s.query = rune::TextEdit::new("New York time to Sydney");
+    s.on_query_changed(tx);
+    check(
+        "timezone query opens linked sliders",
+        s.calculator
+            .time
+            .as_ref()
+            .is_some_and(|time| time.face(0).city == "New York" && time.face(1).city == "Sydney"),
     );
     s.query = rune::TextEdit::new("clipboard");
     s.on_query_changed(tx);

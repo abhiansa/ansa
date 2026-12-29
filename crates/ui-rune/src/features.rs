@@ -1028,6 +1028,7 @@ impl Launcher {
         if self.update_feature_mode(tx) {
             return;
         }
+        self.refresh_calculator();
         let token = self.engine.set_query(&query);
         self.refresh_provider_results(token);
         self.engine.clear_selection();
@@ -3759,6 +3760,10 @@ impl Launcher {
             return;
         }
         let command_id = command.id.as_str();
+        if command_id == crate::calculator::HISTORY_COMMAND {
+            self.calculator_action(ansa_core::action_panel::ActionId::CalculatorHistory, tx);
+            return;
+        }
         if command_id == crate::ai::AI_ASK_COMMAND_ID {
             self.open_launcher_ai(tx);
             self.record_use(&command.id);

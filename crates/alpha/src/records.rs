@@ -45,17 +45,20 @@ pub enum FeatureRecordKind {
     WindowManagement,
     /// Opt-in file search settings and explicitly selected paths.
     FileSearch,
+    /// Calculator history, formatting preferences and cached exchange rates.
+    Calculator,
 }
 
 impl FeatureRecordKind {
     /// Every feature record kind.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Snippet,
         Self::Script,
         Self::McpServer,
         Self::AgentConversation,
         Self::WindowManagement,
         Self::FileSearch,
+        Self::Calculator,
     ];
 
     /// Stable storage kind.
@@ -67,6 +70,7 @@ impl FeatureRecordKind {
             Self::AgentConversation => AGENT_CONVERSATION_RECORD_KIND,
             Self::WindowManagement => "feature.window-management",
             Self::FileSearch => "feature.file-search",
+            Self::Calculator => "feature.calculator",
         }
     }
 
@@ -79,6 +83,7 @@ impl FeatureRecordKind {
             Self::AgentConversation => "agent conversation",
             Self::WindowManagement => "window management",
             Self::FileSearch => "file search",
+            Self::Calculator => "calculator",
         }
     }
 

@@ -28,6 +28,14 @@ pub enum ActionId {
     /// Copies the target command's canonical deeplink.
     CopyDeeplink,
     CopyName,
+    CalculatorCopyExpression,
+    CalculatorCopyCalculation,
+    CalculatorUseAnswer,
+    CalculatorRefreshRates,
+    CalculatorHistory,
+    CalculatorDeleteEntry,
+    CalculatorClearHistory,
+    CalculatorCopyColor(usize),
     RevealApplication,
     /// Reveals a file search result in the file manager.
     RevealFile,
