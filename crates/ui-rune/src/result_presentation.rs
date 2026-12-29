@@ -14,6 +14,13 @@ pub(crate) struct Presentation {
 }
 
 pub(crate) fn command(command: &Command) -> Presentation {
+    if command.id.as_str() == crate::emoji::COMMAND_ID {
+        return Presentation {
+            glyph: Icon::Sparkles,
+            category: "Command",
+            primary: Some("Open Emoji Picker"),
+        };
+    }
     if command.id.as_str() == crate::calculator::HISTORY_COMMAND {
         return Presentation {
             glyph: Icon::Calculator,

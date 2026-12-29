@@ -986,31 +986,15 @@ impl Launcher {
             return;
         }
         let query = self.query.text.clone();
-        if let Some(emoji) = daily::emoji_mode_query(&query) {
-            self.leave_feature_mode();
-            let emoji = emoji.to_owned();
-            self.emoji_query = Some(emoji.clone());
-            match daily::search_emoji(&emoji, daily::EMOJI_LIMIT) {
-                Ok(results) => {
-                    self.emoji_results = results;
-                    self.emoji_selected = 0;
-                    self.emoji_error = None;
-                }
-                Err(error) => {
-                    self.emoji_results.clear();
-                    self.emoji_error = Some(error);
-                }
-            }
-            self.engine.set_query("");
-            self.status = format!("emoji · {} match(es)", self.emoji_results.len());
-            self.sync_window_height(tx);
+        if self.emoji.as_ref().is_some_and(|picker| picker.dedicated) {
+            self.refresh_emoji(&query, true, tx);
             return;
         }
-        if self.emoji_query.take().is_some() {
-            self.emoji_results.clear();
-            self.emoji_selected = 0;
-            self.emoji_error = None;
+        if let Some(emoji) = daily::emoji_mode_query(&query) {
+            self.refresh_emoji(emoji, false, tx);
+            return;
         }
+        self.emoji = None;
         if self.form_open() || self.setup.is_some() {
             return;
         }
@@ -1733,7 +1717,7 @@ impl Launcher {
         self.feature_edit = TextEdit::new(query);
         self.query.replace_text("");
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         if kind == FeatureKind::Clipboard {
             self.refresh_clipboard_rows(query);
         } else if kind == FeatureKind::Extensions {
@@ -1768,7 +1752,7 @@ impl Launcher {
         self.query.focused = false;
         self.query.replace_text("");
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         self.status = format!("{} · {}", kind.prefix(), kind.placeholder(catalog));
         if kind == FeatureKind::Clipboard {
             self.refresh_clipboard_rows(query);
@@ -1788,7 +1772,7 @@ impl Launcher {
         self.query = TextEdit::new("");
         self.query.focused = true;
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         tx.focus("search", false);
         self.sync_window_height(tx);
     }
@@ -1926,7 +1910,7 @@ impl Launcher {
             .map_err(|error| error.to_string())
     }
 
-    fn expect_clipboard_replay(&mut self, content: &ClipboardContent) {
+    pub(crate) fn expect_clipboard_replay(&mut self, content: &ClipboardContent) {
         self.ensure_local_services();
         if let Some(service) = self.local.clipboard.as_mut() {
             service.expect_replayed_content(content);
@@ -3617,7 +3601,7 @@ impl Launcher {
         self.query = TextEdit::new("");
         self.query.focused = true;
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         self.panel = None;
         self.detail = None;
         self.sync_window_height_requested();
@@ -3646,7 +3630,7 @@ impl Launcher {
         self.query = TextEdit::new("");
         self.query.focused = false;
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         tx.focus("feature-search", false);
         self.sync_window_height(tx);
     }
@@ -3765,6 +3749,11 @@ impl Launcher {
             return;
         }
         let command_id = command.id.as_str();
+        if command_id == crate::emoji::COMMAND_ID {
+            self.open_emoji(tx);
+            self.record_use(&command.id);
+            return;
+        }
         if command_id == crate::calculator::HISTORY_COMMAND {
             self.calculator_action(ansa_core::action_panel::ActionId::CalculatorHistory, tx);
             return;
@@ -3932,7 +3921,7 @@ fn launch_outcome_label(outcome: &LaunchOutcome) -> String {
     }
 }
 
-fn format_insertion_outcome(outcome: &InsertionOutcome, subject: &str) -> String {
+pub(crate) fn format_insertion_outcome(outcome: &InsertionOutcome, subject: &str) -> String {
     match outcome {
         InsertionOutcome::Copied { .. } => format!("{subject} copied"),
         InsertionOutcome::Inserted { .. } => format!("{subject} inserted"),

@@ -380,7 +380,7 @@ fn command_artwork(
     )
 }
 
-fn selection_fill(t: Theme, glass: bool, selected: bool) -> Color {
+pub(super) fn selection_fill(t: Theme, glass: bool, selected: bool) -> Color {
     if selected { t.selected(glass) } else { CLEAR }
 }
 
@@ -465,8 +465,8 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         crate::views::ai::quick_ai_surface(s, &t, ui_scale)
     } else if let Some(mode) = s.local.mode.as_ref() {
         feature_surface(s, mode, &t, ui_scale, cx.system_reduced_motion())
-    } else if s.emoji_query.is_some() {
-        emoji_view(s, &t)
+    } else if let Some(picker) = &s.emoji {
+        crate::views::emoji::view(picker, &t)
     } else {
         root_surface(s, &t, ui_scale)
     };
@@ -504,7 +504,11 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         panel = panel.child(floating_search(s, &t, ui_scale));
         if s.active_feature_kind() == Some(FeatureKind::Extensions) {
             panel = panel.child(crate::views::extension_ui::floating_footer(s, &t));
-        } else {
+        } else if s
+            .emoji
+            .as_ref()
+            .is_none_or(|picker| picker.selected_item().is_some())
+        {
             panel = panel.child(floating_actions(s, &t));
         }
     }
@@ -773,6 +777,8 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
         "Setup".to_owned()
     } else if s.local.form.is_some() {
         "Editing".to_owned()
+    } else if s.emoji.is_some() {
+        "Search emoji and symbols…".to_owned()
     } else if let Some(kind) = s.active_feature_kind() {
         if kind == FeatureKind::Extensions {
             s.extension_placeholder()
@@ -795,6 +801,8 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
             "Reply to AI"
         } else if s.ai.quick.open {
             "Ask AI"
+        } else if s.emoji.is_some() {
+            "Search emoji and symbols"
         } else {
             "Search apps, commands, or calculate"
         })
@@ -876,6 +884,15 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
             s.close_form();
             tx.focus("search", false);
         })
+    } else if s.emoji.is_some() {
+        icon_button(
+            "emoji-back",
+            "Back",
+            Icon::Back,
+            *t,
+            scale,
+            Launcher::close_emoji,
+        )
     } else if s.active_feature_kind().is_some() {
         icon_button("header-back", "Back", Icon::Back, *t, scale, |s, tx| {
             if s.window.editor.is_some() {
@@ -1017,7 +1034,7 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
         && s.local.mode.is_none()
         && s.local.form.is_none()
         && s.detail.is_none()
-        && s.emoji_query.is_none()
+        && s.emoji.is_none()
         && s.window.editor.is_none()
         && !s.ai.quick.open
         && s.ai.config.enabled
@@ -1396,85 +1413,6 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
     list_shell(rows)
 }
 
-fn emoji_view(s: &Launcher, t: &Theme) -> El {
-    let mut pane = col()
-        .key("emoji")
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .padding(16.0)
-        .gap(10.0);
-    pane = pane.child(
-        row()
-            .w_full()
-            .items_center()
-            .gap(8.0)
-            .child(icon(Icon::Search.rune(), 16.0).color(t.muted_text))
-            .child(
-                text(format!("emoji · {} result(s)", s.emoji_results.len()))
-                    .font(sans(13.0, 550.0))
-                    .color(t.text),
-            )
-            .child(spacer())
-            .child(
-                text(format!("{} copies · Esc clears", platform_ui::enter_key()))
-                    .font(mono(10.5, 500.0))
-                    .color(t.faint),
-            ),
-    );
-    if let Some(error) = &s.emoji_error {
-        pane = pane.child(text(error.clone()).font(sans(12.0, 450.0)).color(t.danger));
-    }
-    let mut grid_flex = row().w_full().grow(1.0).min_h(0.0).gap(6.0).flex_wrap();
-    for (index, hit) in s.emoji_results.iter().enumerate() {
-        let selected = index == s.emoji_selected;
-        grid_flex = grid_flex.child(
-            col()
-                .key(format!("emoji-{index}"))
-                .role("button")
-                .label(hit.accessible_name.clone())
-                .focusable(true)
-                .hit()
-                .w(82.0)
-                .h(70.0)
-                .center()
-                .gap(3.0)
-                .radius(12.0)
-                .fill(selection_fill(*t, s.glass, selected))
-                .hover(t.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(move |s: &mut Launcher, _tx: &mut Tx| {
-                    s.emoji_selected = index;
-                })
-                .child(
-                    text(hit.grapheme.clone())
-                        .font(sans(26.0, 450.0))
-                        .color(t.text),
-                )
-                .child(
-                    text(hit.name.clone())
-                        .font(sans(10.0, 450.0))
-                        .color(t.muted_text)
-                        .truncate()
-                        .max_w(72.0),
-                ),
-        );
-    }
-    if s.emoji_results.is_empty() {
-        grid_flex = grid_flex.child(empty_state("No emoji", "Try another emoji name.", t));
-    }
-    pane.child(
-        el().w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .scroll(ScrollSpec {
-                stick_bottom: false,
-            })
-            .pb(FLOATING_FOOTER_CLEARANCE)
-            .child(grid_flex),
-    )
-}
-
 /// Launcher pills use the active theme. Camera pills interpolate these colors
 /// between light and dark as the video backdrop changes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1577,6 +1515,10 @@ pub(crate) fn floating_pill(key: &'static str, label: String, panel_open: bool, 
 }
 
 fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
+    let emoji_item = s
+        .emoji
+        .as_ref()
+        .and_then(crate::emoji::Picker::selected_item);
     let (glyph, label): (Icon, String) = if s.window.editor.is_some() {
         (Icon::WindowLayout, "Window Editor".to_owned())
     } else if let Some(kind) = s.active_feature_kind() {
@@ -1599,8 +1541,13 @@ fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
             FeatureKind::Camera => (Icon::Aperture, "Camera".to_owned()),
             FeatureKind::DiskUsage => (Icon::Layers, "Disk Usage".to_owned()),
         }
-    } else if s.emoji_query.is_some() {
-        (Icon::Search, "Search emoji".to_owned())
+    } else if s.emoji.is_some() {
+        (
+            Icon::Sparkles,
+            emoji_item
+                .map_or("Search Emoji & Symbols", |item| item.name())
+                .to_owned(),
+        )
     } else if let Some(query) = s.current_root_lookup() {
         (Icon::Search, query.category().to_owned())
     } else if s.calculator.is_history(&s.query.text) {
@@ -1631,7 +1578,10 @@ fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
                 tx.focus("search", false);
             }
         })
-        .child(centered_icon(glyph, 36.0, 15.0, t.muted_text, scale))
+        .child(emoji_item.map_or_else(
+            || centered_icon(glyph, 36.0, 15.0, t.muted_text, scale),
+            |item| crate::views::emoji::glyph(item.grapheme(), 17.0, t),
+        ))
         .child(text(label).font(sans(12.0, 500.0).lh(18.0)).color(t.text))
 }
 
@@ -4957,11 +4907,15 @@ fn action_icon(action: ansa_core::action_panel::ActionId, camera: bool) -> Icon 
         Id::CopyTarget | Id::CopyName => Icon::Copy,
         Id::CalculatorCopyExpression
         | Id::CalculatorCopyCalculation
-        | Id::CalculatorCopyColor(_) => Icon::Copy,
+        | Id::CalculatorCopyColor(_)
+        | Id::EmojiCopyVariant(_) => Icon::Copy,
+        Id::EmojiPaste => Icon::Clipboard,
         Id::CalculatorUseAnswer => Icon::Right,
         Id::CalculatorRefreshRates => Icon::Refresh,
         Id::CalculatorHistory => Icon::Calculator,
-        Id::CalculatorDeleteEntry | Id::CalculatorClearHistory => Icon::Trash,
+        Id::CalculatorDeleteEntry | Id::CalculatorClearHistory | Id::EmojiClearRecents => {
+            Icon::Trash
+        }
         Id::RevealApplication | Id::RevealFile | Id::OpenApplicationWorkingDirectory => {
             Icon::Folder
         }
@@ -5040,7 +4994,14 @@ fn action_panel(
             Some(FeatureMode::DiskUsage(_)) => None,
             None => None,
         });
-    let target_title = if let Some(title) = feature_title {
+    let emoji = s.emoji.is_some();
+    let emoji_item = s
+        .emoji
+        .as_ref()
+        .and_then(crate::emoji::Picker::selected_item);
+    let target_title = if let Some(item) = emoji_item {
+        item.name().to_owned()
+    } else if let Some(title) = feature_title {
         title
     } else {
         match panel.target() {
@@ -5060,7 +5021,9 @@ fn action_panel(
     for (index, entry) in panel.visible_entries().iter().enumerate() {
         let selected = panel.selected_index() == Some(index);
         let action = entry.id;
-        let glyph = if opening_camera && action == ansa_core::action_panel::ActionId::Primary {
+        let glyph = if action == ansa_core::action_panel::ActionId::Primary && emoji {
+            Icon::Copy
+        } else if action == ansa_core::action_panel::ActionId::Primary && opening_camera {
             Icon::Aperture
         } else {
             action_icon(action, camera)
@@ -5124,7 +5087,10 @@ fn action_panel(
         .items_center()
         .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
         .border_layout()
-        .child(icon(Icon::Layers.rune(), 14.0).color(t.muted_text))
+        .child(emoji_item.map_or_else(
+            || icon(Icon::Layers.rune(), 14.0).color(t.muted_text),
+            |item| crate::views::emoji::glyph(item.grapheme(), 16.0, t),
+        ))
         .child(
             text(target_title)
                 .font(sans(13.0, 600.0).lh(18.0))
@@ -5167,6 +5133,16 @@ fn action_panel(
     {
         card = card.child(status);
     }
+    let search_field = row()
+        .w_full()
+        .h(32.0)
+        .px(9.0)
+        .gap(7.0)
+        .items_center()
+        .radius(CONTROL_RADIUS)
+        .fill(t.field)
+        .child(centered_icon(Icon::Search, 32.0, 14.0, t.faint, scale))
+        .child(search);
     card = card.child(
         row()
             .w_full()
@@ -5174,19 +5150,7 @@ fn action_panel(
             .py(8.0)
             .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
             .border_layout()
-            .child(
-                row()
-                    .w_full()
-                    .h(32.0)
-                    .px(9.0)
-                    .gap(7.0)
-                    .items_center()
-                    .radius(CONTROL_RADIUS)
-                    .fill(t.field)
-                    .border(1.0, t.border)
-                    .child(centered_icon(Icon::Search, 32.0, 14.0, t.faint, scale))
-                    .child(search),
-            ),
+            .child(search_field.border(1.0, t.border)),
     );
     el().key("action-panel-backdrop")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))

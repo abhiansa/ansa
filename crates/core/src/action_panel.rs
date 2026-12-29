@@ -36,6 +36,9 @@ pub enum ActionId {
     CalculatorDeleteEntry,
     CalculatorClearHistory,
     CalculatorCopyColor(usize),
+    EmojiPaste,
+    EmojiCopyVariant(usize),
+    EmojiClearRecents,
     RevealApplication,
     /// Reveals a file search result in the file manager.
     RevealFile,

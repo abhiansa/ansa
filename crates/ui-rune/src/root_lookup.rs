@@ -325,6 +325,7 @@ impl RootLookup {
 impl Launcher {
     pub(crate) fn current_root_lookup(&self) -> Option<&Query> {
         if self.local.mode.is_some()
+            || self.emoji.is_some()
             || self.local.form.is_some()
             || self.detail.is_some()
             || self.setup.is_some()

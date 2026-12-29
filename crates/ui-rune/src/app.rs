@@ -86,10 +86,7 @@ pub(crate) struct Launcher {
     pub(crate) pending_deeplinks: VecDeque<DeeplinkRequest>,
     pub(crate) deeplink_confirm: Option<DeeplinkConfirm>,
     pub(crate) deeplink_status_seq: u64,
-    pub(crate) emoji_query: Option<String>,
-    pub(crate) emoji_results: Vec<ansa_alpha::EmojiHit>,
-    pub(crate) emoji_selected: usize,
-    pub(crate) emoji_error: Option<String>,
+    pub(crate) emoji: Option<crate::emoji::Picker>,
     pub(crate) hotkeys: Hotkeys,
     pub(crate) native_entries: Vec<AppEntry>,
     pub(crate) icon_sources: BTreeMap<CommandId, String>,
@@ -250,10 +247,7 @@ impl Launcher {
             pending_deeplinks: VecDeque::new(),
             deeplink_confirm: None,
             deeplink_status_seq: 0,
-            emoji_query: None,
-            emoji_results: Vec::new(),
-            emoji_selected: 0,
-            emoji_error: None,
+            emoji: None,
             hotkeys: Hotkeys::default(),
             native_entries: Vec::new(),
             icon_sources: BTreeMap::new(),
@@ -469,6 +463,12 @@ impl Launcher {
         {
             commands.push(crate::calculator::history_command());
         }
+        if !commands
+            .iter()
+            .any(|command| command.id.as_str() == crate::emoji::COMMAND_ID)
+        {
+            commands.push(crate::emoji::command());
+        }
         commands.retain(|command| {
             !matches!(command.kind, ansa_domain::CommandKind::Application { .. })
                 || !self
@@ -592,14 +592,14 @@ impl Launcher {
         Presentation::derive(
             !self.engine.query().trim().is_empty()
                 || self.panel.is_some()
-                || self.emoji_query.is_some()
+                || self.emoji.is_some()
                 || query_resolved,
             self.local.mode.is_some()
                 || self.local.form.is_some()
                 || self.setup.is_some()
                 || self.detail.is_some()
                 || self.panel.is_some()
-                || self.emoji_query.is_some(),
+                || self.emoji.is_some(),
             self.panel.is_some()
                 || self.home.alias_target.is_some()
                 || self.deeplink_confirm.is_some(),
@@ -637,7 +637,7 @@ impl Launcher {
             return theme::HEADER_HEIGHT + card + theme::FLOATING_FOOTER_CLEARANCE + 12.0;
         }
         if self.panel.is_none()
-            && self.emoji_query.is_none()
+            && self.emoji.is_none()
             && !self.calculator.is_history(&self.query.text)
             && self.calculator.card_visible(&self.query.text)
             && self.engine.results().is_empty()
@@ -963,7 +963,7 @@ impl Launcher {
             self.query.focused = true;
             self.leave_feature_mode();
             self.panel = None;
-            self.emoji_query = None;
+            self.emoji = None;
             self.detail = None;
             self.sync_window_height_requested();
         }
@@ -1383,9 +1383,7 @@ impl Launcher {
     fn present_deeplink(&mut self, request: DeeplinkRequest, tx: &mut Tx) {
         self.panel = None;
         self.detail = None;
-        self.emoji_query = None;
-        self.emoji_results.clear();
-        self.emoji_error = None;
+        self.emoji = None;
         self.action_edit = TextEdit::new("");
         let confirm = match request {
             DeeplinkRequest::Command(id) => {
@@ -1558,8 +1556,7 @@ impl Launcher {
         };
         self.panel = None;
         self.detail = None;
-        self.emoji_query = None;
-        self.emoji_results.clear();
+        self.emoji = None;
         self.action_edit = TextEdit::new("");
         self.execute_root_command(&command, tx);
         self.sync_window_height(tx);

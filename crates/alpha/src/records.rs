@@ -47,11 +47,13 @@ pub enum FeatureRecordKind {
     FileSearch,
     /// Calculator history, formatting preferences and cached exchange rates.
     Calculator,
+    /// Emoji picker pins and recently used entries.
+    Emoji,
 }
 
 impl FeatureRecordKind {
     /// Every feature record kind.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Snippet,
         Self::Script,
         Self::McpServer,
@@ -59,6 +61,7 @@ impl FeatureRecordKind {
         Self::WindowManagement,
         Self::FileSearch,
         Self::Calculator,
+        Self::Emoji,
     ];
 
     /// Stable storage kind.
@@ -71,6 +74,7 @@ impl FeatureRecordKind {
             Self::WindowManagement => "feature.window-management",
             Self::FileSearch => "feature.file-search",
             Self::Calculator => "feature.calculator",
+            Self::Emoji => "feature.emoji",
         }
     }
 
@@ -84,6 +88,7 @@ impl FeatureRecordKind {
             Self::WindowManagement => "window management",
             Self::FileSearch => "file search",
             Self::Calculator => "calculator",
+            Self::Emoji => "emoji",
         }
     }
 

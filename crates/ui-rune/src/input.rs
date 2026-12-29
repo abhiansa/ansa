@@ -262,7 +262,7 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                 }
                 return true;
             }
-            if lower == 'c' && ev.mods.shift && s.panel.is_none() {
+            if lower == 'c' && ev.mods.shift && s.panel.is_none() && s.emoji.is_none() {
                 copy_target(s, tx);
                 return true;
             }
@@ -312,45 +312,50 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
         }
     }
 
-    // Emoji browser.
-    if s.emoji_query.is_some() {
-        match &ev.key {
+    if let Some(picker) = s.emoji.as_mut() {
+        let columns = crate::emoji::COLUMNS as isize;
+        return match &ev.key {
             Key::Escape => {
-                s.query = rune::TextEdit::new("");
-                s.emoji_query = None;
-                s.emoji_results.clear();
-                s.engine.set_query("");
-                s.status = "Ready".to_owned();
-                tx.focus("search", false);
-                return true;
+                s.close_emoji(tx);
+                true
             }
-            Key::Right | Key::Down => {
-                if !s.emoji_results.is_empty() {
-                    s.emoji_selected = (s.emoji_selected + 1) % s.emoji_results.len();
-                }
-                return true;
+            Key::Tab if !picker.searching && !ctrl && !ev.mods.alt => {
+                s.emoji_cycle_category(ev.mods.shift, tx);
+                true
             }
-            Key::Left | Key::Up => {
-                if !s.emoji_results.is_empty() {
-                    s.emoji_selected =
-                        (s.emoji_selected + s.emoji_results.len() - 1) % s.emoji_results.len();
-                }
-                return true;
+            Key::Right | Key::Left | Key::Up | Key::Down
+                if !ctrl && !ev.mods.alt && !ev.mods.shift =>
+            {
+                let step = match ev.key {
+                    Key::Right => 1,
+                    Key::Left => -1,
+                    Key::Up => -columns,
+                    _ => columns,
+                };
+                picker.move_selection(step, tx);
+                true
             }
-            Key::Enter => {
-                if let Some(hit) = s.emoji_results.get(s.emoji_selected).cloned() {
-                    match s.copy_text(&hit.grapheme) {
-                        Ok(()) => {
-                            s.status = format!("Copied {} {}", hit.grapheme, hit.name);
-                            s.dismiss(true);
-                        }
-                        Err(error) => s.status = format!("Copy failed: {error}"),
-                    }
-                }
-                return true;
+            Key::Enter if !ev.mods.alt && !ev.mods.shift => {
+                s.emoji_action(
+                    if ctrl {
+                        ActionId::EmojiPaste
+                    } else {
+                        ActionId::Primary
+                    },
+                    tx,
+                );
+                true
             }
-            _ => return false,
-        }
+            key if ctrl
+                && !ev.mods.shift
+                && !ev.mods.alt
+                && key_text_char(key).is_some_and(|ch| ch.eq_ignore_ascii_case(&'f')) =>
+            {
+                s.emoji_action(ActionId::ToggleFavorite, tx);
+                true
+            }
+            _ => false,
+        };
     }
 
     // Feature surfaces.
@@ -675,7 +680,8 @@ fn navigate(s: &mut Launcher, delta: i32, tx: &mut Tx) {
         reveal_feature_selection(s, tx);
         return;
     }
-    if s.emoji_query.is_some() {
+    if let Some(picker) = s.emoji.as_mut() {
+        picker.move_selection(delta as isize, tx);
         return;
     }
     if s.query.text.trim().is_empty() {
@@ -743,6 +749,10 @@ fn navigate_edge(s: &mut Launcher, first: bool, tx: &mut Tx) {
                 tx.scroll_into_view_in("action-list", format!("action-{index}"));
             }
         }
+        return;
+    }
+    if let Some(picker) = s.emoji.as_mut() {
+        picker.select_edge(first, tx);
         return;
     }
     if let Some(mode) = s.local.mode.as_mut() {
@@ -892,6 +902,9 @@ fn copy_indexed_path(s: &mut Launcher, command: &ansa_domain::Command) {
 }
 
 fn feature_action_entries(s: &Launcher) -> Option<(PanelTarget, Vec<ActionEntry>)> {
+    if s.emoji.is_some() {
+        return s.emoji_actions();
+    }
     let kind = s.active_feature_kind()?;
     let token = s.engine.query_token();
     let synthetic = CommandId::new("ansa:actions").expect("valid actions target");
@@ -1266,6 +1279,9 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
         s.action_edit = rune::TextEdit::new("");
         s.action_edit.focused = true;
         tx.focus("action-search", false);
+        return;
+    }
+    if s.emoji.is_some() {
         return;
     }
     let query = s.query.text.clone();
@@ -1658,6 +1674,16 @@ fn execute_action_id(s: &mut Launcher, action: Option<ActionId>, target: PanelTa
         focus_feature_or_search(s, tx);
         return;
     }
+    if s.emoji.is_some() {
+        s.panel = None;
+        if let Some(action) = action {
+            s.emoji_action(action, tx);
+        }
+        if s.visible {
+            tx.focus("search", false);
+        }
+        return;
+    }
     if s.active_feature_kind() == Some(FeatureKind::Camera) {
         s.panel = None;
         match action {
@@ -1676,7 +1702,7 @@ fn execute_action_id(s: &mut Launcher, action: Option<ActionId>, target: PanelTa
 }
 
 pub(crate) fn action_target_is_current(s: &Launcher, target: &PanelTarget) -> bool {
-    if s.active_feature_kind().is_some() {
+    if s.active_feature_kind().is_some() || s.emoji.is_some() {
         feature_action_entries(s).is_some_and(|(current, _)| &current == target)
     } else {
         let selected = if s.query.text.trim().is_empty() {

@@ -7,6 +7,7 @@ pub(crate) mod calculator;
 pub(crate) mod camera;
 pub(crate) mod clipboard;
 pub(crate) mod disk_usage;
+pub(crate) mod emoji;
 pub(crate) mod extension_ui;
 pub(crate) mod files;
 pub(crate) mod launcher;

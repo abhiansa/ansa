@@ -1066,7 +1066,7 @@ impl Launcher {
         self.query.focused = false;
         self.feature_edit = rune::TextEdit::new("");
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         let animation = self.home.preferences.camera_open_animation;
         let mut camera = CameraUi::start_with_animation(animation);
         camera.return_state = Some(return_state);
@@ -1109,7 +1109,7 @@ impl Launcher {
         self.panel = None;
         self.camera_dialog = None;
         self.feature_edit = rune::TextEdit::new("");
-        self.emoji_query = None;
+        self.emoji = None;
         if let Some(state) = return_state {
             self.query = rune::TextEdit::new(state.query.clone());
             self.query.focused = true;

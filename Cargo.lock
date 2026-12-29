@@ -325,6 +325,7 @@ dependencies = [
  "ansa-clipboard",
  "ansa-core",
  "ansa-domain",
+ "ansa-emoji",
  "ansa-extensions",
  "ansa-file-search",
  "ansa-onboarding",

@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ansa_alpha::{DailyDriver, EmojiHit, SkippedQuicklink};
+use ansa_alpha::{DailyDriver, SkippedQuicklink};
 use ansa_domain::{BuiltinCommand, Command, CommandId, CommandKind};
 use ansa_onboarding::{
     LaunchOutcome as OnboardingLaunchOutcome, LaunchProbe, Onboarding, OnboardingStatus,
@@ -28,9 +28,6 @@ pub const SETUP_COMMAND_ID: &str = "ansa:setup";
 pub const CAMERA_COMMAND_ID: &str = "camera:open";
 
 pub const DISK_USAGE_COMMAND_ID: &str = "disk-usage:open";
-
-/// Maximum emoji results rendered in the desktop mode.
-pub const EMOJI_LIMIT: usize = 24;
 
 /// Creates a disposable data directory for smoke and fixture runs.
 ///
@@ -503,9 +500,9 @@ pub fn storage_recovery(data_dir: &Path, error: &str) -> String {
 
 /// Parses the explicit emoji mode.
 ///
-/// `emoji smile`, `emoji: smile` and bare `emoji` (browse) are recognized.
-/// Any other query, including a command whose name merely contains "emoji",
-/// stays a normal catalog search.
+/// `emoji smile` and `emoji: smile` jump straight to filtered results.
+/// Bare `emoji` stays in launcher search so activating its command opens
+/// the picker with an empty search field.
 pub fn emoji_mode_query(query: &str) -> Option<&str> {
     let trimmed = query.trim_start();
     let prefix = trimmed.get(..5)?;
@@ -513,22 +510,15 @@ pub fn emoji_mode_query(query: &str) -> Option<&str> {
         return None;
     }
     let rest = &trimmed[5..];
-    if rest.is_empty() {
-        return Some("");
-    }
     if let Some(rest) = rest.strip_prefix(':') {
         return Some(rest.trim());
     }
-    if rest.chars().next().is_some_and(char::is_whitespace) {
-        Some(rest.trim())
+    let filter = rest.trim();
+    if !filter.is_empty() && rest.chars().next().is_some_and(char::is_whitespace) {
+        Some(filter)
     } else {
         None
     }
-}
-
-/// Searches the embedded emoji dataset with the desktop bound.
-pub fn search_emoji(query: &str, limit: usize) -> Result<Vec<EmojiHit>, String> {
-    ansa_alpha::search_emoji(query, limit.min(EMOJI_LIMIT)).map_err(|error| error.to_string())
 }
 
 /// A read-only snapshot of onboarding for rendering and tests.
@@ -1233,18 +1223,12 @@ mod tests {
     fn emoji_mode_is_explicit() {
         assert_eq!(emoji_mode_query("emoji smile"), Some("smile"));
         assert_eq!(emoji_mode_query("  emoji: red heart "), Some("red heart"));
-        assert_eq!(emoji_mode_query("emoji"), Some(""));
+        assert_eq!(emoji_mode_query("emoji"), None);
+        assert_eq!(emoji_mode_query("emoji "), None);
+        assert_eq!(emoji_mode_query("emoji:"), Some(""));
         assert_eq!(emoji_mode_query("emojis"), None);
         assert_eq!(emoji_mode_query("smile emoji"), None);
         assert_eq!(emoji_mode_query("Emoji Party"), None);
-    }
-
-    #[test]
-    fn emoji_search_is_bounded() {
-        let hits = search_emoji("smile", 5).expect("embedded emoji data");
-        assert!(!hits.is_empty());
-        assert!(hits.len() <= 5);
-        assert!(hits.iter().all(|hit| !hit.accessible_name.is_empty()));
     }
 
     #[test]

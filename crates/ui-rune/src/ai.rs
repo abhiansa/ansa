@@ -893,7 +893,7 @@ impl Launcher {
         }
         self.local.form = None;
         self.panel = None;
-        self.emoji_query = None;
+        self.emoji = None;
         self.setup = None;
         self.detail = None;
         self.ai.quick.open = true;

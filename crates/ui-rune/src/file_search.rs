@@ -182,7 +182,7 @@ impl Launcher {
             || self.setup.is_some()
             || self.local.mode.is_some()
             || self.form_open()
-            || self.emoji_query.is_some()
+            || self.emoji.is_some()
             || self.ai.quick.open
             || self.query.text.trim() != text
             || !matches!(route_query(text), QueryRoute::Search)

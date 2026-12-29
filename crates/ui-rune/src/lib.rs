@@ -16,6 +16,7 @@ mod confetti;
 mod daily;
 mod demo;
 mod disk_usage;
+mod emoji;
 mod extension_logos;
 mod extensions;
 mod extensions_remote;

@@ -412,7 +412,7 @@ impl Launcher {
         self.query.focused = false;
         self.query.replace_text("");
         self.engine.set_query("");
-        self.emoji_query = None;
+        self.emoji = None;
         tx.focus("feature-search", false);
         self.sync_window_height(tx);
     }
