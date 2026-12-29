@@ -44,10 +44,10 @@ pub use catalog::{
     parse_catalog_package, parse_extension_catalog,
 };
 pub use manifest::{
-    CommandSummary, ExtensionManifest, ExtensionPermission, MAX_AUTHOR_CHARS, MAX_COMMANDS,
-    MAX_COPY_TEMPLATE_CHARS, MAX_DESCRIPTION_CHARS, MAX_ICON_CHARS, MAX_ID_CHARS, MAX_KEYWORDS,
-    MAX_NAME_CHARS, MAX_SUBTITLE_CHARS, MAX_TITLE_CHARS, MAX_URL_TEMPLATE_CHARS, MAX_VERSION_CHARS,
-    ManifestAction, ManifestCommand, RESERVED_IDS,
+    CommandSummary, DeeplinkQuery, ExtensionManifest, ExtensionPermission, MAX_AUTHOR_CHARS,
+    MAX_COMMANDS, MAX_COPY_TEMPLATE_CHARS, MAX_DESCRIPTION_CHARS, MAX_ICON_CHARS, MAX_ID_CHARS,
+    MAX_KEYWORDS, MAX_NAME_CHARS, MAX_SUBTITLE_CHARS, MAX_TITLE_CHARS, MAX_URL_TEMPLATE_CHARS,
+    MAX_VERSION_CHARS, ManifestAction, ManifestCommand, RESERVED_IDS,
 };
 pub use plugin::{
     MAX_PLUGIN_FUEL, MAX_PLUGIN_INPUT_BYTES, MAX_PLUGIN_MEMORY_BYTES, MAX_PLUGIN_OUTPUT_BYTES,
@@ -508,6 +508,52 @@ impl ExtensionHost {
 
     pub fn extension(&self, id: &str) -> Option<&InstalledExtension> {
         self.extensions.iter().find(|extension| extension.id == id)
+    }
+
+    fn deeplink_search_command(&self, id: &str, action: &str) -> Option<&ManifestCommand> {
+        let extension = self.extension(id)?;
+        if !extension.enabled
+            || !extension
+                .permissions
+                .contains(&ExtensionPermission::OpenLinks)
+        {
+            return None;
+        }
+        extension
+            .manifest
+            .as_ref()?
+            .commands
+            .iter()
+            .find(|command| command.id == action)
+    }
+
+    /// Resolve display metadata only. No extension code or template runs here.
+    pub fn review_deeplink_search(
+        &self,
+        id: &str,
+        action: &str,
+        query: &str,
+    ) -> Option<(&str, &str)> {
+        let command = self.deeplink_search_command(id, action)?;
+        Some((&command.title, command.review_deeplink_query(query)?))
+    }
+
+    /// Expand the fixed HTTPS action only after the launcher confirms submission.
+    pub fn submit_deeplink_search(
+        &self,
+        id: &str,
+        action: &str,
+        query: &str,
+        reviewed_endpoint: &str,
+    ) -> Option<String> {
+        let command = self.deeplink_search_command(id, action)?;
+        if command.review_deeplink_query(query)? != reviewed_endpoint {
+            return None;
+        }
+        match manifest::expand_command(command, query)?.action {
+            ExtensionAction::OpenUrl { url } => Some(url),
+            _ => None,
+        }
     }
 
     /// Returns the logo for an enabled official extension's root-search command.
@@ -1386,6 +1432,59 @@ mod tests {
             }
         ]
     }"#;
+
+    #[test]
+    fn deeplink_search_requires_enabled_opt_in_schema_and_the_reviewed_destination() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifests = dir.path().join("extensions");
+        std::fs::create_dir(&manifests).unwrap();
+        let path = manifests.join("wikipedia.json");
+        let opted_in = WIKI.replace(
+            r#""requires_query": true,"#,
+            r#""requires_query": true, "deeplink_query": {"type":"choice","values":["rust","a-b"]},"#,
+        );
+        std::fs::write(&path, &opted_in).unwrap();
+        let mut host = ExtensionHost::load(dir.path());
+        assert!(
+            host.review_deeplink_search("wikipedia", "search", "rust")
+                .is_none()
+        );
+        host.set_enabled("wikipedia", true).unwrap();
+        let (_, destination) = host
+            .review_deeplink_search("wikipedia", "search", "rust")
+            .unwrap();
+        assert_eq!(destination, "https://en.wikipedia.org/w/index.php?search");
+        assert!(
+            host.review_deeplink_search("wikipedia", "search", "other")
+                .is_none()
+        );
+        assert!(
+            host.review_deeplink_search("wikipedia", "home", "rust")
+                .is_none()
+        );
+        assert_eq!(
+            host.submit_deeplink_search("wikipedia", "search", "rust", destination)
+                .as_deref(),
+            Some("https://en.wikipedia.org/w/index.php?search=rust")
+        );
+        std::fs::write(&path, opted_in.replace("?search=", "?changed=")).unwrap();
+        host.reload();
+        assert!(
+            host.submit_deeplink_search(
+                "wikipedia",
+                "search",
+                "rust",
+                "https://en.wikipedia.org/w/index.php?search"
+            )
+            .is_none()
+        );
+        std::fs::write(path, WIKI).unwrap();
+        host.reload();
+        assert!(
+            host.review_deeplink_search("wikipedia", "search", "rust")
+                .is_none()
+        );
+    }
 
     #[allow(clippy::too_many_arguments)]
     const SMOKE_WASM: &[u8] = include_bytes!("../tests/fixtures/smoke.wasm");

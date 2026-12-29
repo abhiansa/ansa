@@ -56,7 +56,79 @@ pub struct ManifestCommand {
     pub keywords: Vec<String>,
     #[serde(default)]
     pub requires_query: bool,
+    /// Explicit opt-in for one public `{query}` argument on a fixed HTTPS search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deeplink_query: Option<DeeplinkQuery>,
     pub action: ManifestAction,
+}
+
+/// An extension can opt into a short search phrase, a bounded integer, or a
+/// fixed set of public context values. Existing commands are opted out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum DeeplinkQuery {
+    Text,
+    Integer { min: i32, max: i32 },
+    Choice { values: Vec<String> },
+}
+
+impl DeeplinkQuery {
+    fn valid(&self) -> bool {
+        match self {
+            Self::Text => true,
+            Self::Integer { min, max } => 0 <= *min && min <= max,
+            Self::Choice { values } => {
+                let unique: std::collections::BTreeSet<_> = values.iter().collect();
+                (1..=8).contains(&values.len())
+                    && unique.len() == values.len()
+                    && values.iter().all(|value| is_slug(value, MAX_ID_CHARS))
+            }
+        }
+    }
+
+    fn accepts(&self, input: &str) -> bool {
+        match self {
+            Self::Text => !input.is_empty(),
+            Self::Integer { min, max } => input
+                .parse::<i32>()
+                .is_ok_and(|value| value.to_string() == input && (*min..=*max).contains(&value)),
+            Self::Choice { values } => values.iter().any(|value| value == input),
+        }
+    }
+}
+
+impl ManifestCommand {
+    /// Inspect the schema and destination without expanding the external value
+    /// into an action. Only a fixed HTTPS endpoint with a query-value slot is
+    /// eligible; the URI cannot supply a host, path, fragment or action type.
+    pub(crate) fn deeplink_endpoint(&self) -> Option<&str> {
+        let ManifestAction::OpenUrl { url } = &self.action else {
+            return None;
+        };
+        let (endpoint, query) = url.split_once('?')?;
+        let (key, value) = query.split_once('=')?;
+        (self.requires_query
+            && self
+                .deeplink_query
+                .as_ref()
+                .is_some_and(DeeplinkQuery::valid)
+            && endpoint.starts_with("https://")
+            && url.len() <= 200
+            && endpoint.is_ascii()
+            && !endpoint.contains(['{', '}', '#', '\\'])
+            && is_slug(key, MAX_ID_CHARS)
+            && value == "{query}")
+            .then(|| url.trim_end_matches("={query}"))
+    }
+
+    pub(crate) fn review_deeplink_query(&self, input: &str) -> Option<&str> {
+        if !ansa_domain::is_deeplink_search_text(input)
+            || !self.deeplink_query.as_ref()?.accepts(input)
+        {
+            return None;
+        }
+        self.deeplink_endpoint()
+    }
 }
 
 /// The complete action vocabulary for third-party manifests.
@@ -274,6 +346,11 @@ impl ExtensionManifest {
                         .map_err(|error| format!("{context}.action.text: {error}"))?;
                 }
             }
+            if command.deeplink_query.is_some() && command.deeplink_endpoint().is_none() {
+                return Err(format!(
+                    "{context}.deeplink_query requires a valid schema and a fixed HTTPS search URL with ?key={{query}}"
+                ));
+            }
         }
         Ok(())
     }
@@ -448,6 +525,36 @@ mod tests {
         );
         assert!(command_matches(&manifest.commands[1], "copy wiki"));
         assert!(!command_matches(&manifest.commands[1], "maps"));
+    }
+
+    #[test]
+    fn deeplink_schemas_cannot_opt_into_clipboard_or_dynamic_url_destinations() {
+        let text_schema = SAMPLE.replace(
+            r#""requires_query": true,"#,
+            r#""requires_query": true, "deeplink_query": {"type":"text"},"#,
+        );
+        assert!(ExtensionManifest::parse(&text_schema).is_ok());
+        for replacement in [
+            r#"{"type":"copy","text":"{query}"}"#,
+            r#"{"type":"open_url","url":"https://{query}.example.com/?q={query}"}"#,
+            r#"{"type":"open_url","url":"https://example.com/{query}?q={query}"}"#,
+            r#"{"type":"open_url","url":"https://example.com/?q={query}&t=static"}"#,
+        ] {
+            assert!(ExtensionManifest::parse(&text_schema.replace(
+                r#"{ "type": "open_url", "url": "https://en.wikipedia.org/w/index.php?search={query}" }"#,
+                replacement,
+            )).is_err());
+        }
+        let integer = text_schema.replace(
+            r#"{"type":"text"}"#,
+            r#"{"type":"integer","min":1,"max":10}"#,
+        );
+        let manifest = ExtensionManifest::parse(&integer).unwrap();
+        let command = &manifest.commands[0];
+        assert!(command.review_deeplink_query("10").is_some());
+        for value in ["0", "11", "01", "1.0", "+1", "1 2"] {
+            assert!(command.review_deeplink_query(value).is_none());
+        }
     }
 
     #[test]

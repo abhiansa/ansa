@@ -9,6 +9,18 @@ pub use clipboard::{ClipboardActivationAction, RetentionPreset};
 use std::fmt;
 use std::str::FromStr;
 
+/// Public, single-line search text accepted from an external link. This is
+/// deliberately a short phrase, with no URI, path or structured payload syntax.
+pub fn is_deeplink_search_text(value: &str) -> bool {
+    value.len() <= 240
+        && value.chars().count() <= 120
+        && value.trim() == value
+        && value.chars().any(char::is_alphanumeric)
+        && value.chars().all(|c| {
+            c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | ',' | '\'' | '’' | '+' | '&')
+        })
+}
+
 /// A stable, namespaced command identity.
 ///
 /// Identities are opaque to the renderer and must never be derived from
