@@ -27,6 +27,8 @@ pub const SETUP_COMMAND_ID: &str = "ansa:setup";
 /// Stable feature-command identity for the explicit Open Camera entry point.
 pub const CAMERA_COMMAND_ID: &str = "camera:open";
 
+pub const DISK_USAGE_COMMAND_ID: &str = "disk-usage:open";
+
 /// Maximum emoji results rendered in the desktop mode.
 pub const EMOJI_LIMIT: usize = 24;
 
@@ -111,6 +113,24 @@ fn with_camera_command(mut commands: Vec<Command>) -> Vec<Command> {
     commands
 }
 
+fn disk_usage_command() -> Command {
+    Command::new(
+        CommandId::new(DISK_USAGE_COMMAND_ID).expect("static command ID"),
+        "Disk Usage Analyzer",
+        CommandKind::Feature {
+            namespace: "disk-usage".to_owned(),
+        },
+    )
+    .with_subtitle("Browse storage by file type or largest folder")
+    .with_keywords([
+        "storage",
+        "disk space",
+        "largest folders",
+        "file sizes",
+        "dua",
+    ])
+}
+
 /// Built-in commands shown before or instead of a composed catalog.
 pub fn builtin_commands() -> Vec<Command> {
     vec![
@@ -128,6 +148,7 @@ pub fn builtin_commands() -> Vec<Command> {
         )
         .with_alias("settings"),
         camera_command(),
+        disk_usage_command(),
         builtin(
             "ansa:about",
             "About ansa",
@@ -379,7 +400,13 @@ pub fn compose_catalog(driver: &DailyDriver, apps: &[AppEntry]) -> Result<Catalo
         .collect();
     #[cfg(windows)]
     let commands = with_setup_command(composition.commands);
-    let commands = with_camera_command(commands);
+    let mut commands = with_camera_command(commands);
+    if !commands
+        .iter()
+        .any(|command| command.id.as_str() == DISK_USAGE_COMMAND_ID)
+    {
+        commands.push(disk_usage_command());
+    }
     let quicklinks = commands
         .iter()
         .filter(|command| matches!(command.kind, CommandKind::Quicklink { .. }))

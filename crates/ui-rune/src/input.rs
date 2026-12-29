@@ -450,10 +450,19 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                 _ => {}
             }
         }
+        if let Some(handled) = s.disk_breadcrumb_key(&ev.key, tx) {
+            return handled;
+        }
+        if s.disk_pagination_key(&ev.key, tx) {
+            return true;
+        }
         match &ev.key {
             Key::Escape => {
                 if s.active_feature_kind() == Some(FeatureKind::Camera) {
                     s.close_camera(tx);
+                    return true;
+                }
+                if s.disk_usage_up(tx) {
                     return true;
                 }
                 if matches!(
@@ -503,6 +512,7 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                     Some(FeatureKind::Windows) => s.activate_window_row(tx),
                     Some(FeatureKind::Extensions) => s.activate_extension(tx),
                     Some(FeatureKind::Camera) => s.camera_take_photo(tx),
+                    Some(FeatureKind::DiskUsage) => s.activate_disk_row(tx),
                     None => {}
                 }
                 return true;
@@ -617,6 +627,7 @@ fn reveal_feature_selection(s: &Launcher, tx: &mut Tx) {
             }
         },
         Some(crate::features::FeatureMode::Camera(_)) => None,
+        Some(crate::features::FeatureMode::DiskUsage(_)) => None,
         None => None,
     };
     if let Some(key) = key {
@@ -726,6 +737,7 @@ pub(crate) fn activate(s: &mut Launcher, tx: &mut Tx) {
             Some(FeatureKind::Windows) => s.activate_window_row(tx),
             Some(FeatureKind::Extensions) => s.activate_extension(tx),
             Some(FeatureKind::Camera) => s.camera_take_photo(tx),
+            Some(FeatureKind::DiskUsage) => s.activate_disk_row(tx),
             None => {}
         }
         return;
@@ -1149,6 +1161,7 @@ fn feature_action_entries(s: &Launcher) -> Option<(PanelTarget, Vec<ActionEntry>
                 ));
             }
         }
+        FeatureKind::DiskUsage => return None,
     }
     if entries.is_empty() {
         return None;

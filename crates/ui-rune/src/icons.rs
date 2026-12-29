@@ -96,4 +96,6 @@ glyphs! {
     Mirror => ("mirror", MIRROR, MIRROR_FILL),
     SwitchCamera => ("switch-camera", SWITCH_CAMERA, SWITCH_CAMERA_FILL),
     Folder => ("folder", FOLDER, FOLDER_FILL),
+    Film => ("film", FILM, FILM_FILL),
+    Music => ("music", MUSIC, MUSIC_FILL),
 }

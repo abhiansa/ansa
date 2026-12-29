@@ -28,6 +28,13 @@ pub(crate) fn command(command: &Command) -> Presentation {
             primary: Some("Open Camera"),
         };
     }
+    if command.id.as_str() == crate::daily::DISK_USAGE_COMMAND_ID {
+        return Presentation {
+            glyph: Icon::Layers,
+            category: "Command",
+            primary: Some("Open Disk Usage Analyzer"),
+        };
+    }
     if command.id.namespace() == ansa_extensions::EXTENSION_NAMESPACE {
         let manager = command.id.local() == "manage";
         return Presentation {

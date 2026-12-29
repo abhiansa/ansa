@@ -5,6 +5,7 @@ pub(crate) mod ai;
 pub(crate) mod ai_settings;
 pub(crate) mod camera;
 pub(crate) mod clipboard;
+pub(crate) mod disk_usage;
 pub(crate) mod extension_ui;
 pub(crate) mod files;
 pub(crate) mod launcher;

@@ -411,6 +411,7 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         && s.setup.is_none()
         && s.detail.is_none()
         && !camera_active
+        && s.active_feature_kind() != Some(FeatureKind::DiskUsage)
         && !ai_frame
         && !ai_chat;
 
@@ -463,7 +464,7 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     } else if s.ai.quick.open {
         crate::views::ai::quick_ai_surface(s, &t, ui_scale)
     } else if let Some(mode) = s.local.mode.as_ref() {
-        feature_surface(s, mode, &t, ui_scale)
+        feature_surface(s, mode, &t, ui_scale, cx.system_reduced_motion())
     } else if s.emoji_query.is_some() {
         emoji_view(s, &t)
     } else {
@@ -1615,6 +1616,7 @@ fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
             }
             FeatureKind::Extensions => crate::views::extension_ui::search_pill(s),
             FeatureKind::Camera => (Icon::Aperture, "Camera".to_owned()),
+            FeatureKind::DiskUsage => (Icon::Layers, "Disk Usage".to_owned()),
         }
     } else if s.emoji_query.is_some() {
         (Icon::Search, "Search emoji".to_owned())
@@ -1733,7 +1735,13 @@ fn empty_state_with_icon(glyph: Icon, title: &str, body: &str, t: &Theme) -> El 
         )
 }
 
-fn feature_surface(s: &Launcher, mode: &FeatureMode, t: &Theme, scale: f32) -> El {
+fn feature_surface(
+    s: &Launcher,
+    mode: &FeatureMode,
+    t: &Theme,
+    scale: f32,
+    reduced_motion: bool,
+) -> El {
     match mode {
         FeatureMode::Clipboard(clipboard) => clipboard_surface(s, clipboard, t, scale),
         FeatureMode::Snippets(snippets) => snippets_surface(s, snippets, t, scale),
@@ -1741,6 +1749,9 @@ fn feature_surface(s: &Launcher, mode: &FeatureMode, t: &Theme, scale: f32) -> E
         FeatureMode::Windows(windows) => windows_surface(s, windows, t, scale),
         FeatureMode::Extensions(extensions) => extensions_surface(s, extensions, t, scale),
         FeatureMode::Camera(camera) => crate::views::camera::camera_surface(s, camera, t, scale),
+        FeatureMode::DiskUsage(mode) => {
+            crate::views::disk_usage::surface(mode, &s.disk_dots, t, scale, reduced_motion)
+        }
     }
 }
 
@@ -5032,6 +5043,7 @@ fn action_panel(
             Some(FeatureMode::Camera(mode)) => {
                 mode.selected_name().or_else(|| Some("Camera".to_owned()))
             }
+            Some(FeatureMode::DiskUsage(_)) => None,
             None => None,
         });
     let target_title = if let Some(title) = feature_title {

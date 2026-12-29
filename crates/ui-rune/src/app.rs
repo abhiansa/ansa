@@ -65,6 +65,7 @@ pub(crate) struct Launcher {
     pub(crate) home_selected: usize,
     pub(crate) local: LocalFeatures,
     pub(crate) files: crate::file_search::FileSearch,
+    pub(crate) disk_dots: crate::views::disk_usage::DiskDots,
     pub(crate) extensions: ansa_extensions::ExtensionHost,
     pub(crate) ai: crate::ai::AiState,
     pub(crate) driver: Option<ansa_alpha::DailyDriver>,
@@ -226,6 +227,7 @@ impl Launcher {
             home_selected: 0,
             local: LocalFeatures::default(),
             files: crate::file_search::FileSearch::default(),
+            disk_dots: crate::views::disk_usage::DiskDots::default(),
             extensions,
             ai: crate::ai::AiState::default(),
             driver: None,
@@ -1664,9 +1666,8 @@ impl Launcher {
         if self.process_pending_deeplinks(tx) {
             changed = true;
         }
-        if self.poll_camera() {
-            changed = true;
-        }
+        changed |= self.poll_camera();
+        changed |= self.poll_disk_usage(tx);
         if self.last_power_check.elapsed() >= Duration::from_secs(1) {
             self.last_power_check = Instant::now();
             let fallback = glass_fallback_active();
@@ -1810,6 +1811,7 @@ impl Launcher {
             } else if self.local.active_run.is_some()
                 || self.extension_running()
                 || self.extension_remote_busy()
+                || self.disk_usage_scanning()
             {
                 Duration::from_millis(80)
             } else if !self.demo

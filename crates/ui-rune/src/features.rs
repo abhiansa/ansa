@@ -24,6 +24,7 @@ use rune::{TextEdit, Tx};
 
 use crate::Launcher;
 use crate::daily;
+use crate::disk_usage::DiskUsage;
 use crate::extensions::ExtensionMode;
 use crate::link_preview::{LinkMetadata, LinkStage};
 use crate::setup::SetupState;
@@ -56,6 +57,7 @@ pub(crate) enum FeatureKind {
     Windows,
     Extensions,
     Camera,
+    DiskUsage,
 }
 
 impl FeatureKind {
@@ -67,6 +69,7 @@ impl FeatureKind {
             Self::Windows => "windows",
             Self::Extensions => "extensions",
             Self::Camera => "camera",
+            Self::DiskUsage => "disk-usage",
         }
     }
 
@@ -79,6 +82,7 @@ impl FeatureKind {
             Self::Windows => "Search open windows…",
             Self::Extensions => "Search extensions…",
             Self::Camera => "Camera",
+            Self::DiskUsage => "Filter storage results…",
         }
     }
 }
@@ -132,6 +136,7 @@ pub(crate) enum FeatureMode {
     Windows(WindowMode),
     Extensions(ExtensionMode),
     Camera(CameraUi),
+    DiskUsage(DiskUsage),
 }
 
 impl FeatureMode {
@@ -143,6 +148,7 @@ impl FeatureMode {
             Self::Windows(_) => FeatureKind::Windows,
             Self::Extensions(_) => FeatureKind::Extensions,
             Self::Camera(_) => FeatureKind::Camera,
+            Self::DiskUsage(_) => FeatureKind::DiskUsage,
         }
     }
 
@@ -163,6 +169,7 @@ impl FeatureMode {
             }
             Self::Extensions(mode) => mode.query = query.to_owned(),
             Self::Camera(_) => {}
+            Self::DiskUsage(mode) => mode.set_query(query),
         }
     }
 
@@ -176,6 +183,7 @@ impl FeatureMode {
             Self::Camera(mode) => {
                 let _ = mode.cycle(delta);
             }
+            Self::DiskUsage(mode) => mode.select(delta),
         }
     }
 
@@ -187,6 +195,7 @@ impl FeatureMode {
             Self::Windows(mode) => mode.select_index(index),
             Self::Extensions(mode) => mode.select_index(index),
             Self::Camera(mode) => mode.select_index(index),
+            Self::DiskUsage(mode) => mode.select_index(index),
         }
     }
 
@@ -198,6 +207,7 @@ impl FeatureMode {
             Self::Windows(mode) => mode.rows().len(),
             Self::Extensions(mode) => mode.row_count,
             Self::Camera(mode) => mode.device_count(),
+            Self::DiskUsage(mode) => mode.rows.len(),
         }
     }
 }
@@ -1106,6 +1116,9 @@ impl Launcher {
                     self.suppress_focus_dismiss = false;
                 }
             }
+            Some(FeatureMode::DiskUsage(mode)) if mode.dialog.is_some() => {
+                self.suppress_focus_dismiss = false;
+            }
             Some(_) | None => {}
         }
         self.local.form = None;
@@ -1174,6 +1187,7 @@ impl Launcher {
                 FeatureMode::Extensions(ExtensionMode::manager(String::new()))
             }
             FeatureKind::Camera => FeatureMode::Camera(CameraUi::start()),
+            FeatureKind::DiskUsage => FeatureMode::DiskUsage(DiskUsage::open()),
         }
     }
 
@@ -3854,6 +3868,11 @@ impl Launcher {
                 }
                 if command.id.as_str() == crate::daily::CAMERA_COMMAND_ID {
                     self.open_camera(tx);
+                    self.record_use(&command.id);
+                    return;
+                }
+                if command.id.as_str() == crate::daily::DISK_USAGE_COMMAND_ID {
+                    self.enter_feature(FeatureKind::DiskUsage, "", tx);
                     self.record_use(&command.id);
                     return;
                 }
