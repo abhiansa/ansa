@@ -19,6 +19,7 @@ semver core (`scripts/release/version.py --check` enforces the pair).
 
 ### Added
 
+- **Nano (XNO) in the calculator.** Currency conversions accept `XNO` (for example `100 XNO to EUR`), priced from the same exchange-rate feed as the other currencies.
 - **File Search (off by default).** Choose folders or entire drives in Settings → Features → File Search. The launcher shows indexed files and folders below app, command, and extension matches. File actions can open, reveal, or copy the selected path. Configure exclusions, ignore globs, and hidden-file handling, view scan stats, or use the index from `ansa files`.
 - **macOS app bundle metadata.** `scripts/macos/bundle.sh` builds `ansa.app` with an `Info.plist` that declares the `ansa:` URL scheme (for command deeplinks) and the camera usage description. Desktop builds also embed the plist in the executable for bare `cargo run` launches.
 - **Extension logos in search.** Color Picker, Spotify, GitHub and Homebrew have dedicated logos with a small extension badge. GitHub's logo adapts to light and dark themes.
