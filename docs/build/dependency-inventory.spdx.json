@@ -1897,6 +1897,136 @@
       ]
     },
     {
+      "SPDXID": "SPDXRef-Package-crossbeam-0.8.5-24d23af717",
+      "name": "crossbeam",
+      "versionInfo": "0.8.5",
+      "downloadLocation": "https://crates.io/api/v1/crates/crossbeam/0.8.5/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "e71406cd8807725f7ac2f999a4cdd32e98f829fdf65f528343cebf945e41df1e"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/crossbeam@0.8.5"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-crossbeam-channel-0.5.17-650dc92d2b",
+      "name": "crossbeam-channel",
+      "versionInfo": "0.5.17",
+      "downloadLocation": "https://crates.io/api/v1/crates/crossbeam-channel/0.5.17/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/crossbeam-channel@0.5.17"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-crossbeam-deque-0.8.8-880eea376b",
+      "name": "crossbeam-deque",
+      "versionInfo": "0.8.8",
+      "downloadLocation": "https://crates.io/api/v1/crates/crossbeam-deque/0.8.8/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/crossbeam-deque@0.8.8"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-crossbeam-epoch-0.9.21-6b8246153f",
+      "name": "crossbeam-epoch",
+      "versionInfo": "0.9.21",
+      "downloadLocation": "https://crates.io/api/v1/crates/crossbeam-epoch/0.9.21/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/crossbeam-epoch@0.9.21"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-crossbeam-queue-0.3.14-070c99f6f5",
+      "name": "crossbeam-queue",
+      "versionInfo": "0.3.14",
+      "downloadLocation": "https://crates.io/api/v1/crates/crossbeam-queue/0.3.14/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "03e8bd762f7479489c70ed6c768ddca99d7296857de437a68dcb2a94365b3fae"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/crossbeam-queue@0.3.14"
+        }
+      ]
+    },
+    {
       "SPDXID": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454",
       "name": "crossbeam-utils",
       "versionInfo": "0.8.23",
@@ -1906,7 +2036,7 @@
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT OR Apache-2.0",
       "copyrightText": "NOASSERTION",
-      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT OR Apache-2.0",
       "comment": "Review status: unreviewed; platform scope: declared-ci-target",
       "checksums": [
         {
@@ -2179,6 +2309,32 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:cargo/downcast-rs@1.2.1"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-Package-dua-core-7.1.0-cac4f48b49",
+      "name": "dua-core",
+      "versionInfo": "7.1.0",
+      "downloadLocation": "https://crates.io/api/v1/crates/dua-core/7.1.0/download",
+      "sourceInfo": "registry+https://github.com/rust-lang/crates.io-index",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "licenseComments": "Review status: unreviewed; no entry in scripts/dependencies/review-status.toml; Platform scope: declared-ci-target; Platforms: windows, macos, linux; Cargo source: registry+https://github.com/rust-lang/crates.io-index; License verbatim: MIT",
+      "comment": "Review status: unreviewed; platform scope: declared-ci-target",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "1227a310f81624718853bf280d8ae8971bf0907e1114da61a6981914e07aba32"
+        }
+      ],
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:cargo/dua-core@7.1.0"
         }
       ]
     },
@@ -11187,6 +11343,31 @@
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-0.8.5-24d23af717"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-channel-0.5.17-650dc92d2b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-deque-0.8.8-880eea376b"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-epoch-0.9.21-6b8246153f"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-queue-0.3.14-070c99f6f5"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454"
     },
     {
@@ -11238,6 +11419,11 @@
       "spdxElementId": "SPDXRef-DOCUMENT",
       "relationshipType": "DESCRIBES",
       "relatedSpdxElement": "SPDXRef-Package-downcast-rs-1.2.1-d0bd0e5811"
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-Package-dua-core-7.1.0-cac4f48b49"
     },
     {
       "spdxElementId": "SPDXRef-DOCUMENT",
@@ -13757,6 +13943,11 @@
     {
       "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-dua-core-7.1.0-cac4f48b49"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-ansa-ui-rune-0.1.0-e27409f2a6",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-getrandom-0.4.3-98938cad7c"
     },
     {
@@ -14370,6 +14561,56 @@
       "relatedSpdxElement": "SPDXRef-Package-cfg-if-1.0.5-736df012c8"
     },
     {
+      "spdxElementId": "SPDXRef-Package-crossbeam-0.8.5-24d23af717",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-channel-0.5.17-650dc92d2b"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-0.8.5-24d23af717",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-deque-0.8.8-880eea376b"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-0.8.5-24d23af717",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-epoch-0.9.21-6b8246153f"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-0.8.5-24d23af717",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-queue-0.3.14-070c99f6f5"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-0.8.5-24d23af717",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-channel-0.5.17-650dc92d2b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-deque-0.8.8-880eea376b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-epoch-0.9.21-6b8246153f"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-deque-0.8.8-880eea376b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-epoch-0.9.21-6b8246153f",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-crossbeam-queue-0.3.14-070c99f6f5",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-utils-0.8.23-9e5d46a454"
+    },
+    {
       "spdxElementId": "SPDXRef-Package-crypto-common-0.1.7-07f028cdd7",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-generic-array-0.14.7-d72eaf5d87"
@@ -14453,6 +14694,21 @@
       "spdxElementId": "SPDXRef-Package-displaydoc-0.2.7-fb25fd3e34",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-syn-3.0.10-a8925050b7"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-dua-core-7.1.0-cac4f48b49",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-crossbeam-0.8.5-24d23af717"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-dua-core-7.1.0-cac4f48b49",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-libc-0.2.191-016860a851"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-dua-core-7.1.0-cac4f48b49",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-windows-sys-0.61.2-0d89cb277c"
     },
     {
       "spdxElementId": "SPDXRef-Package-enumflags2-0.7.12-eb3de7025b",
@@ -19158,6 +19414,6 @@
       "comment": "Review statuses are explicit per package. All third-party packages are unreviewed unless review-status.toml records evidence."
     }
   ],
-  "documentNamespace": "https://ansa.invalid/spdx/cargo-lock-lf-9611f8169bc254657d57d38d575553b87b4b1becef9cfdad8fc35a8ca65a164e-b52a0983168490a696df3a57df4b0a643f000bcf528d5e6d5304d434f29e41fa",
-  "comment": "Cargo.lock SHA-256 (LF-normalized, CRLF pairs only): 9611f8169bc254657d57d38d575553b87b4b1becef9cfdad8fc35a8ca65a164e. SPDX content digest: b52a0983168490a696df3a57df4b0a643f000bcf528d5e6d5304d434f29e41fa."
+  "documentNamespace": "https://ansa.invalid/spdx/cargo-lock-lf-47bb685034f6c13b2ca7e3e67c779e6ef6b0ea8b95896dda00f6a53a6473dfa6-557480f714c8a4aea2f3e05fc828313924304a60513a8825e3aefc092094f197",
+  "comment": "Cargo.lock SHA-256 (LF-normalized, CRLF pairs only): 47bb685034f6c13b2ca7e3e67c779e6ef6b0ea8b95896dda00f6a53a6473dfa6. SPDX content digest: 557480f714c8a4aea2f3e05fc828313924304a60513a8825e3aefc092094f197."
 }

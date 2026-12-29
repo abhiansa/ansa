@@ -6,14 +6,14 @@ This file is generated from `Cargo.lock`, `cargo metadata --locked --offline`
 and `scripts/dependencies/review-status.toml`. It is a build/tooling artifact,
 not a legal review or a claim that every locked package is used on every OS.
 
-- Cargo.lock SHA-256 (LF-normalized): `9611f8169bc254657d57d38d575553b87b4b1becef9cfdad8fc35a8ca65a164e`
+- Cargo.lock SHA-256 (LF-normalized): `47bb685034f6c13b2ca7e3e67c779e6ef6b0ea8b95896dda00f6a53a6473dfa6`
 - Lock identity normalizes CRLF pairs to LF only; lone CR, UTF-8 and all
   other bytes are preserved. Registry artifact checksums below are raw.
 - Lockfile format: v3
-- Packages: **431** (24 first-party workspace, 407 third-party)
-- License declared: **431**; license unknown: **0**
-- SPDX expression emitted: **413**; `NOASSERTION`: **18** (allowlist/legacy limitation, not an invalid-license judgment)
-- Review status: **24 reviewed, 407 unreviewed**
+- Packages: **437** (24 first-party workspace, 413 third-party)
+- License declared: **437**; license unknown: **0**
+- SPDX expression emitted: **419**; `NOASSERTION`: **18** (allowlist/legacy limitation, not an invalid-license judgment)
+- Review status: **24 reviewed, 413 unreviewed**
 - Review policy: first-party workspace members with a declared license are
   marked reviewed for that manifest declaration; this is not a legal review.
   Third-party packages remain unreviewed unless explicitly recorded in
@@ -32,16 +32,16 @@ libraries, Rust toolchain components, GitHub Actions, and the excluded
 
 | Filter | Packages observed |
 |---|---:|
-| linux | 361 |
-| macos | 290 |
-| windows | 304 |
+| linux | 367 |
+| macos | 297 |
+| windows | 310 |
 
 ## License expressions
 
 | Declared license | Packages |
 |---|---:|
-| MIT OR Apache-2.0 | 186 |
-| MIT | 102 |
+| MIT OR Apache-2.0 | 191 |
+| MIT | 103 |
 | Apache-2.0 OR MIT | 33 |
 | Apache-2.0 | 26 |
 | Unicode-3.0 | 18 |
@@ -155,7 +155,12 @@ legacy forms are not normalised into a different SPDX expression.
 | cpufeatures | 0.2.17 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280 | MIT OR Apache-2.0 | unreviewed |
 | cpufeatures | 0.3.1 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566 | MIT OR Apache-2.0 | unreviewed |
 | crc32fast | 1.5.5 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 2b929dd2a135771f40afabd1073f85eed59c800b7c61901e5c254270497dad64 | MIT OR Apache-2.0 | unreviewed |
-| crossbeam-utils | 0.8.23 | windows, linux | registry+https://github.com/rust-lang/crates.io-index | a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6 | MIT OR Apache-2.0 | unreviewed |
+| crossbeam | 0.8.5 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | e71406cd8807725f7ac2f999a4cdd32e98f829fdf65f528343cebf945e41df1e | MIT OR Apache-2.0 | unreviewed |
+| crossbeam-channel | 0.5.17 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 98b0cc327b5bc766e7fda9c9260cc0fa81b43a8e240440422dff70788e3f9ef1 | MIT OR Apache-2.0 | unreviewed |
+| crossbeam-deque | 0.8.8 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 622f3fc73690be383c7214310406f28a90e6edeadc3cea882f9d71e495b9711a | MIT OR Apache-2.0 | unreviewed |
+| crossbeam-epoch | 0.9.21 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | dc74980687109a3b14c72fd458107bf0baa1da1a1a805e178d15501ba9b86d9d | MIT OR Apache-2.0 | unreviewed |
+| crossbeam-queue | 0.3.14 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 03e8bd762f7479489c70ed6c768ddca99d7296857de437a68dcb2a94365b3fae | MIT OR Apache-2.0 | unreviewed |
+| crossbeam-utils | 0.8.23 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6 | MIT OR Apache-2.0 | unreviewed |
 | crunchy | 0.2.4 | none (locked only) | registry+https://github.com/rust-lang/crates.io-index | 460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5 | MIT | unreviewed |
 | crypto-common | 0.1.7 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a | MIT OR Apache-2.0 | unreviewed |
 | crypto-common | 0.2.2 | linux | registry+https://github.com/rust-lang/crates.io-index | ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453 | MIT OR Apache-2.0 | unreviewed |
@@ -166,6 +171,7 @@ legacy forms are not normalised into a different SPDX expression.
 | dispatch2 | 0.3.1 | macos | registry+https://github.com/rust-lang/crates.io-index | 1e0e367e4e7da84520dedcac1901e4da967309406d1e51017ae1abfb97adbd38 | Zlib OR Apache-2.0 OR MIT | unreviewed |
 | displaydoc | 0.2.7 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8 | MIT OR Apache-2.0 | unreviewed |
 | downcast-rs | 1.2.1 | linux | registry+https://github.com/rust-lang/crates.io-index | 75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2 | MIT/Apache-2.0 | unreviewed |
+| dua-core | 7.1.0 | windows, macos, linux | registry+https://github.com/rust-lang/crates.io-index | 1227a310f81624718853bf280d8ae8971bf0907e1114da61a6981914e07aba32 | MIT | unreviewed |
 | endi | 1.1.1 | linux | registry+https://github.com/rust-lang/crates.io-index | 66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099 | MIT | unreviewed |
 | enumflags2 | 0.7.12 | linux | registry+https://github.com/rust-lang/crates.io-index | 1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef | MIT OR Apache-2.0 | unreviewed |
 | enumflags2_derive | 0.7.12 | linux | registry+https://github.com/rust-lang/crates.io-index | 67c78a4d8fdf9953a5c9d458f9efe940fd97a0cab0941c075a813ac594733827 | MIT OR Apache-2.0 | unreviewed |
