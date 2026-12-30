@@ -286,7 +286,9 @@ fn live_scans_keep_the_same_hidden_and_glob_policy_and_validate_the_scope_revisi
     ));
 }
 
-#[cfg(unix)]
+// APFS rejects non-UTF-8 filenames with EILSEQ, so exercise arbitrary native
+// bytes on Linux where the filesystem accepts them.
+#[cfg(target_os = "linux")]
 #[test]
 fn results_retain_non_unicode_native_filenames() {
     use std::ffi::OsString;
