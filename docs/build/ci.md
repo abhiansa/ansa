@@ -44,6 +44,11 @@ instead of emitting a partial inventory.
 
 ### Test matrix (Windows, macOS, Linux)
 
+The macOS leg runs on the Offstage `offstage-macos-gui` GitHub Actions runner
+(Apple silicon, covered by the Offstage Open Source Program CI credit). The
+GUI label is required because the native startup smoke opens a real Rune window.
+Windows and Linux remain on GitHub-hosted runners.
+
 All commands run after `cargo fetch --locked` and use both `--locked` and
 `--offline`. The matrix is `fail-fast: false`, so one host failure does not hide
 another.

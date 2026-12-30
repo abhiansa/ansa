@@ -143,7 +143,9 @@ jobs:
       matrix:
         os:
           - windows-latest
-          - macos-latest
+          # Offstage OSS CI runner: the native startup smoke launches a real
+          # Rune window, so the macOS job needs a desktop session.
+          - offstage-macos-gui
           - ubuntu-latest
     steps:
       - name: Check out
