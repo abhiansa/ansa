@@ -1,8 +1,8 @@
 # CI contract and offline/cache notes
 
 The workflow is [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
-It is the blocking F03 build contract; the current local machine cannot execute
-the remote macOS/Linux matrix.
+It is the blocking F03 build contract and runs the test matrix on Windows,
+macOS and Linux.
 
 ## Triggers
 

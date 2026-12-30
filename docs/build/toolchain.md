@@ -59,10 +59,11 @@ version.
 6. Add a dated validation entry that names the new compiler, the exact commands
    and the outcomes. Remote CI remains pending until it actually runs.
 
-## Local named-toolchain caveat (2026-11-17)
+## Local named-toolchain caveat (2026-11-17, historical)
 
-On this development machine the named `1.99.1-x86_64-pc-windows-msvc`
-installation is incomplete. Invoking it fails immediately with:
+This note predates the 1.100.1 pin. On the development machine at that time the
+named `1.99.1-x86_64-pc-windows-msvc` installation was incomplete. Invoking it
+failed immediately with:
 
 ```text
 missing manifest in toolchain '1.99.1-x86_64-pc-windows-msvc'

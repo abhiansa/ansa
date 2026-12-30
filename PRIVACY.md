@@ -2,16 +2,16 @@
 
 Ansa is a local-first launcher. It has no account, no sign-in, no analytics, no
 telemetry and no crash reporting. This document states exactly what stays on the
-machine, what leaves it, and what it does not do. It describes version
-`0.1.0-alpha.1`; if the behaviour changes, this file changes with it.
+machine, what leaves it, and what it does not do. It describes the current
+development version; if the behaviour changes, this file changes with it.
 
 ## What Ansa stores, and where
 
-Windows, default location:
+Ansa keeps one per-user profile directory. Default locations:
 
-```
-%LOCALAPPDATA%\Ansa\alpha\
-```
+- **Windows:** `%LOCALAPPDATA%\Ansa\alpha\`
+- **macOS:** `~/Library/Application Support/Ansa/alpha/`
+- **Linux:** `$XDG_DATA_HOME/Ansa/alpha/` or `~/.local/share/Ansa/alpha/`
 
 | File or directory | Contents |
 |---|---|
@@ -35,9 +35,10 @@ File Search is off by default. Turning it off stops watching and removes file
 matches from the launcher. The local cache is retained for reuse; disable File
 Search and stop any CLI watcher before deleting `file-search/` to clear it.
 
-The directory is per user. Nothing is written to `Program Files`, to
-`HKEY_LOCAL_MACHINE`, or to another user's profile, and the application does not
-require administrator rights.
+The directory is per user. Nothing is written to system-wide locations (such as
+`Program Files` or `HKEY_LOCAL_MACHINE` on Windows, or `/Applications` and
+`/usr` on macOS and Linux), or to another user's profile, and the application
+does not require administrator or root rights.
 
 **Logs contain no query text, no clipboard contents and no file contents.** They
 record what happened (for example a denied activation), not what the user typed
@@ -124,10 +125,10 @@ corresponding installed official extension:
 - Third-party manifests cannot make requests or start login.
 
 Everything else inside Ansa is offline: root search, ranking, application
-discovery, launching, the calculator, emoji search, window actions, snippets,
-scripts, quicklink resolution and all third-party manifest commands. **No root
-query, clipboard body, snippet, script or usage statistic is ever transmitted
-by Ansa.**
+discovery, launching, the calculator, emoji search, file search, camera preview,
+window actions, snippets, scripts, quicklink resolution and all third-party
+manifest commands. **No root query, clipboard body, snippet, script or usage
+statistic is ever transmitted by Ansa.**
 
 Some actions hand off to other software, which then applies its own network
 policy: extensions open URLs or app URIs in your browser or registered app, and
@@ -207,7 +208,7 @@ Consequences you should know:
   evidence remain `Unverified` and are shown honestly.
 - Database backups omit device-local clipboard state: the OCR opt-in, capture
   pause flag and private-mode flag are not included in backups.
-- Deleting `%LOCALAPPDATA%\Ansa\alpha` deletes the history permanently. There is
+- Deleting the Ansa profile directory deletes the history permanently. There is
   no cross-machine or cross-user recovery.
 
 ## Snippets and scripts
@@ -259,19 +260,21 @@ and no aggregation of any kind.
 - no ad, affiliate or referral network
 - no cloud sync, no remote configuration
 - no background update check (see the release notes)
-- no access to your documents, e-mail, calendar or browser history
+- no access to your documents, e-mail, calendar or browser history unless you
+  explicitly choose folders for File Search or open the Camera command
 
 ## Data you may want to delete
 
 | Goal | Action |
 |---|---|
-| Remove everything | Delete `%LOCALAPPDATA%\Ansa\alpha`, then uninstall |
-| Keep settings, drop clipboard history | Delete `blobs/` inside that directory |
+| Remove everything | Delete the Ansa profile directory, then uninstall |
+| Keep settings, drop clipboard history | Use **Clear History** in Clipboard settings, or delete `clipboard-history/` inside that directory |
 | Remove the Spotify login only | Choose **Log out of Spotify** in the Spotify hub (deletes the vault secret), or delete `vault/secrets/ansa-spotify-oauth.sealed` |
 | Reset ranking only | Settings → Usage → Clear learned data |
-| Full reset without uninstalling | Close Ansa and delete `%LOCALAPPDATA%\Ansa\alpha` |
+| Full reset without uninstalling | Close Ansa and delete the Ansa profile directory |
 
-Uninstalling Ansa never deletes that directory on its own.
+Uninstalling Ansa never deletes that directory on its own. On macOS and Linux,
+the profile directory is the platform path listed at the top of this document.
 
 ## Children and sensitive contexts
 

@@ -1,9 +1,8 @@
 # Contributing to Ansa
 
 Thanks for considering it. Ansa is a Rust workspace: a renderer-independent core
-plus a native Rune interface, with Windows as the only natively accepted desktop
-platform. Everything here is run by volunteers, so a focused, tested change lands
-much faster than a broad one.
+plus a native Rune interface for Windows, macOS and Linux. Everything here is run
+by volunteers, so a focused, tested change lands much faster than a broad one.
 
 - [Ways to contribute](#ways-to-contribute)
 - [Before you start](#before-you-start)
@@ -20,7 +19,7 @@ much faster than a broad one.
 ## Ways to contribute
 
 - **Report a bug** with the [bug form](.github/ISSUE_TEMPLATE/bug_report.yml).
-  A reproducible report with your version, Windows build and the exact steps is
+  A reproducible report with your version, platform build and the exact steps is
   worth more than a fix.
 - **Fix a `good first issue`.** These are scoped to one crate and have the
   relevant files named.
@@ -52,18 +51,21 @@ update path) need agreement before code, because they change the trust boundary.
 
 ## Development setup
 
-Windows 11 with Rust 1.100.1 (pinned by `rust-toolchain.toml`), the Visual Studio
-C++ Build Tools, the Windows SDK, and the native libraries Rune needs. The
-Python tooling and the Linux/macOS cross-checks run through
-`scripts/validate.ps1`.
+Rust 1.100.1 (pinned by `rust-toolchain.toml`), Python 3.11+ for tooling, and
+the native build dependencies for your platform: Visual Studio C++ Build Tools
+with the Windows SDK on Windows 11, Xcode Command Line Tools on macOS 12+, or the
+X11/Wayland, fontconfig/freetype and Vulkan development packages on Linux (see
+[`docs/build/linux-wsl.md`](docs/build/linux-wsl.md)).
 
-```powershell
-rustup toolchain install 1.99.1
+```sh
+rustup toolchain install 1.100.1 --component rustfmt clippy
 cargo test --workspace --locked
 cargo run --locked -p ansa-desktop
 ```
 
-`pwsh -File scripts/validate.ps1` runs the same gates CI runs.
+`pwsh -File scripts/validate.ps1` runs the same local gates CI runs where
+PowerShell is available; the same checks are run on Windows, macOS and Linux in
+CI.
 
 ## The change loop
 

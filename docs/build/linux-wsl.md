@@ -159,14 +159,9 @@ shared-code changes were re-checked by that run.
 
 ### Screenshots
 
-[Launcher](../alpha/screenshots/linux-wsl/01-launcher.png) ·
-[Snippets](../alpha/screenshots/linux-wsl/02-snippets.png) ·
-[Scripts](../alpha/screenshots/linux-wsl/03-scripts.png) ·
-[Clipboard History](../alpha/screenshots/linux-wsl/04-clipboard-history.png) ·
-[Window Management](../alpha/screenshots/linux-wsl/05-window-management.png) ·
-[Settings result](../alpha/screenshots/linux-wsl/06-settings-result.png) ·
-[Integration status](../alpha/screenshots/linux-wsl/07-settings.png) ·
-[XDG app discovery](../alpha/screenshots/linux-wsl/08-linux-app-discovery.png)
+Screenshots from this historical run covered the launcher, snippets, scripts,
+clipboard history, window management, settings integration status and XDG app
+discovery. The screenshot files are not part of the current tree.
 
 ### Defects and fixes found by the native runs
 
@@ -305,5 +300,5 @@ Two further fixture findings were fixed rather than glossed over:
 - Nested Sway runs on a headless backend; it does not prove a physical
   multi-output desktop, GPU rendering, or compositor shortcut policy.
 - Physical mixed-DPI, multi-monitor, hardware hotkey and compositor-specific
-  acceptance remain open; see the platform matrix in
-  [platform-parity.md](../platform-parity.md).
+  acceptance remain open; see [ROADMAP.md](../../ROADMAP.md) for remaining
+  platform work.

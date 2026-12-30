@@ -9,8 +9,8 @@ body:
         one that cannot, usually does not.
 
         **Before you file:** check the *Status* section of the README for known
-        gaps, then search the existing issues. Many surprises (unsigned binaries,
-        packaged-app switching, no auto-update, accessibility gaps) are
+        gaps, then search the existing issues. Many surprises (unsigned builds,
+        no auto-update, accessibility gaps, platform-specific limits) are
         documented limitations rather than new bugs.
 
         **Never paste** clipboard contents, snippet or script bodies, tokens,
@@ -19,26 +19,27 @@ body:
     id: version
     attributes:
       label: Ansa version
-      description: From `About Ansa`, or the installer filename.
-      placeholder: 0.1.0-alpha.1
+      description: From `About Ansa`, or the installer/package filename if available.
+      placeholder: Shown in About Ansa
     validations:
       required: true
   - type: input
-    id: windows
+    id: platform
     attributes:
-      label: Windows version and build
-      description: Output of `winver`, plus your display scaling (for example 125%).
-      placeholder: Windows 11 24H2 (26100.2314), 125%
+      label: Platform, OS version and display scaling
+      description: Windows (`winver`), macOS (`sw_vers`), or Linux distribution, desktop/session (X11/Wayland) and version, plus display scaling.
+      placeholder: Windows 11 24H2 (26100.2314), 125%; or macOS 15.2, 100%; or Ubuntu 24.04 (X11), 100%
     validations:
       required: true
   - type: dropdown
     id: installed
     attributes:
-      label: How did you install it?
+      label: How did you run it?
       options:
         - Installer (ANSA-Setup-*.exe)
         - Portable ZIP
         - Built from source
+        - App bundle or package
     validations:
       required: true
   - type: textarea
@@ -71,8 +72,11 @@ body:
     attributes:
       label: Relevant log lines (optional)
       description: |
-        From `%LOCALAPPDATA%\Ansa\alpha\logs\desktop.log`, last ~50 lines. Logs
-        record decisions and failures, not query or clipboard content.
+        Last ~50 lines from `logs/desktop.log` in your Ansa data directory
+        (`%LOCALAPPDATA%\Ansa\alpha` on Windows,
+        `~/Library/Application Support/Ansa/alpha` on macOS, or
+        `$XDG_DATA_HOME/Ansa/alpha` / `~/.local/share/Ansa/alpha` on Linux).
+        Logs record decisions and failures, not query or clipboard content.
       render: text
   - type: checkboxes
     id: confirmations

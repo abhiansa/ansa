@@ -1,21 +1,18 @@
 # Changelog
 
 All notable changes to Ansa are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[semantic versioning](https://semver.org/spec/v2.0.0.html). Prerelease suffixes
-(`-alpha.N`, `-rc.N`) mark builds that have not passed the release gates in
-the release gate list.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unreleased work stays
+under Unreleased; landed changes are grouped by date.
 
-`VERSION` at the repository root is the released version; `Cargo.toml` keeps the
-semver core (`scripts/release/version.py --check` enforces the pair).
-
-## [Unreleased]
+## Unreleased
 
 ### Changed
 
+- **Documentation.** Refreshed the README, roadmap and supporting docs to reflect the current cross-platform feature set and active work.
 - Launcher search results now use the full width of the window.
 - **Keyline Icons.** Ansa now uses Keyline Icons throughout its interface, including a filled puzzle piece over a circular backdrop blur for extensions and an aperture for Open Camera.
 - **Colored command icons.** Search results and command settings render filled Keyline glyphs on Tailwind-colored tiles (a 400-to-500 gradient in both light and dark mode) with per-command hues such as red for Open Camera, pink for Confetti, blue for Clipboard, orange for Settings and emerald for Scripts. Open Camera uses Keyline's two-tone aperture glyph, and tiles use smooth continuous corners. Native application logos render at full size without a background tile. Inline interface icons such as the search bar and settings tabs remain neutral stroke glyphs.
+- **Cross-platform UX/UI parity with Raycast.** Settings now uses a Raycast-style top tab strip with a centered title instead of a left sidebar; launcher and feature keycaps use native names (`⌘ K`, `↵`, `⌥` on macOS; `Ctrl K`, `Enter`, `Alt` elsewhere); the About surface and platform-only settings are platform-aware; snippet and script forms use the Raycast label/helper/footer layout; extension store rows, extension loading/empty states, and feature empty states follow the same compact list style on Windows, macOS and Linux.
 
 ### Added
 
@@ -75,18 +72,14 @@ semver core (`scripts/release/version.py --check` enforces the pair).
   [crates/ai/README.md](crates/ai/README.md), and regenerated the dependency
   inventory.
 
-### Changed
-
-- **Cross-platform UX/UI parity with Raycast.** Settings now uses a Raycast-style top tab strip with a centered title instead of a left sidebar; launcher and feature keycaps use native names (`⌘ K`, `↵`, `⌥` on macOS; `Ctrl K`, `Enter`, `Alt` elsewhere); the About surface and platform-only settings are platform-aware; snippet and script forms use the Raycast label/helper/footer layout; extension store rows, extension loading/empty states, and feature empty states follow the same compact list style on Windows, macOS and Linux.
-
 ### Removed
 
 - **Quick access bar.** Removed the scope bar under the search header, its per-item preferences, its Settings section, and the `Alt+1`–`Alt+5` quick-scope shortcuts. Existing profiles with the old preference fields keep loading without errors.
 
-## [0.1.0-alpha.1] — 2026-12-12
+## 2026-12-12
 
-First distributable Windows build: packaged, versioned and documented for
-strangers rather than for the machine it was developed on.
+First distributable Windows build: packaged and documented for strangers rather
+than for the machine it was developed on.
 
 ### Added
 
@@ -99,7 +92,7 @@ strangers rather than for the machine it was developed on.
 - **Executable metadata.** `apps/desktop/build.rs` embeds the application icon
   and a `VERSIONINFO` resource from `assets/branding/ansa.ico` and `VERSION`, so
   Explorer, the taskbar, Add/remove programs and the installer all report
-  `Ansa 0.1.0-alpha.1 / Ansa contributors`.
+  `Ansa / Ansa contributors`.
 - **Brand assets.** `assets/branding/` (SVG master, 1024/512/256/128/64/32 px
   PNGs, multi-size ICO).
 - **Release automation.** `.github/workflows/release.yml` builds, packages,
@@ -117,7 +110,7 @@ strangers rather than for the machine it was developed on.
   issue forms, a pull-request template, `dependabot.yml` and `CODEOWNERS`.
 - **Landing page.** the landing page, a self-contained static product page for
   GitHub Pages, using real screenshots and the real release links.
-- **Release-version tooling.** `VERSION`, `scripts/release/version.py` and its
+- **Release metadata tooling.** `VERSION`, `scripts/release/version.py` and its
   tests, wired into `scripts/validate.ps1` and CI.
 
 ### Changed
@@ -147,7 +140,7 @@ strangers rather than for the machine it was developed on.
 - `SECURITY.md` claimed no private disclosure channel existed, although the
   public repository supports GitHub Security Advisories.
 
-## [0.0.9] — 2026-12-02
+## 2026-12-02
 
 Pre-distribution development milestone; there was no installer and no public
 release for this state.
@@ -168,7 +161,7 @@ release for this state.
 - X11 input-focus observation and lost shortcut releases; nested-settings Escape
   determinism; Unix window settings reachability.
 
-## [0.0.8] — 2026-11-28
+## 2026-11-28
 
 ### Added
 
@@ -180,7 +173,7 @@ release for this state.
   Alt+Home/End and Ctrl+N/P navigation, action-panel first/last, and a
   provider-backed keyboard journey.
 
-## [0.0.7] — 2026-11-21
+## 2026-11-21
 
 ### Added
 
@@ -198,22 +191,21 @@ release for this state.
   Unicode 16.0 emoji search, and first-run onboarding state.
 - DPAPI/Keychain/Secret Service vault with XChaCha20-Poly1305 sealed payloads.
 
-## [0.0.6] — 2026-11-18
+## 2026-11-18
 
 ### Added
 
 - Foundation tooling: reference planning ledger and validator, build/dependency
   inventory with SPDX output, native startup smoke gate, and the three-OS CI
   matrix.
-- Oxocarbon light/dark palettes, per-pixel DirectComposition alpha, native
-  Windows 11 backdrop blur, configurable input typography and Rust/UI icons.
+- Oxocarbon light/dark palettes, per-pixel DirectComposition transparency,
+  native Windows 11 backdrop blur, configurable input typography and Rust/UI
+  icons.
 
-## [0.0.5] — 2026-11-17
+## 2026-11-17
 
 ### Added
 
-- Initial commit: workspace layout (`apps/`, `crates/`), native Rune UI shell, deterministic
-  search, text input with IME transaction boundaries, and workspace CI.
-
-[Unreleased]: https://github.com/useansa/ansa/compare/v0.1.0-alpha.1...HEAD
-[0.1.0-alpha.1]: https://github.com/useansa/ansa/releases/tag/v0.1.0-alpha.1
+- Initial commit: workspace layout (`apps/`, `crates/`), native Rune UI shell,
+  deterministic search, text input with IME transaction boundaries, and
+  workspace CI.

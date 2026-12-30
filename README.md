@@ -16,14 +16,14 @@ Your shortcut to everything. Built open.
 
 </div>
 
-> **In development.** Ansa is a free, open-source keyboard launcher for **Windows 11 x64**, and there are no published builds yet — build it from source to try it. Linux and macOS adapters are in the tree and run in hosted CI, but their native acceptance is still open — see [Roadmap](ROADMAP.md). This page describes what the software does today, not what it will do.
+> **In development.** Ansa is a free, open-source keyboard launcher for **Windows, macOS and Linux**, and there are no published builds yet — build it from source to try it. The same launcher core and native Rune interface run on all three platforms, with platform-specific integration where the OS requires it. See [Roadmap](ROADMAP.md) for current work and remaining gaps. This page describes what the software does today, not what it will do.
 
 ## Why Ansa
 
-Ansa is a keyboard launcher for Windows. Press `Ctrl+Space`, type, press `Enter`. It is written in Rust with a native Rune renderer — no webview, no account, no telemetry, and no cloud dependency for anything it does locally.
+Ansa is a keyboard launcher for Windows, macOS and Linux. Press `Ctrl+Space` (or your chosen shortcut), type, press `Enter`. It is written in Rust with a native Rune renderer — no webview, no account, no telemetry, and no cloud dependency for anything it does locally.
 
 - **Everything is one shortcut away.** Launch apps, calculate, paste from clipboard history, expand snippets, run scripts, and move windows without leaving the keyboard.
-- **Native, not a wrapped web page.** A Rust core and a GPU-rendered Rune interface. Glass uses the native Windows 11 backdrop, and the same renderer-independent core drives the Windows, macOS and Linux adapters.
+- **Native, not a wrapped web page.** A Rust core and a GPU-rendered Rune interface. Glass uses the native material available on each platform — Windows 11 backdrop, macOS vibrancy, or compositor blur on Linux — with solid fallbacks, and the same renderer-independent core drives all three platforms.
 - **Local by default.** No sign-up, analytics, telemetry or crash reporting. Clipboard history is sealed at rest, and root search never sends a query anywhere. Official extensions installed from [useansa/extensions](https://github.com/useansa/extensions) can query their public APIs only from inside those extensions when you use them; third-party manifests cannot make requests at all.
 - **Careful with real actions.** Launches, quicklinks and window actions go through a typed command/action registry with explicit confirmation and reconciliation when an outcome is uncertain. Discovered metadata never becomes a shell command.
 - **AI, only when you turn it on.** Quick AI in the palette, a sealed AI Chat history window, opt-in web search, MCP tool servers with an explicit trust model, and Quick Actions for the current selection. Off by default; keys stay in the OS vault and never enter preferences, logs or backups.
@@ -31,7 +31,7 @@ Ansa is a keyboard launcher for Windows. Press `Ctrl+Space`, type, press `Enter`
 
 ## Features
 
-Replace six utilities with one shortcut. Applications, clipboard history, snippets, scripts, window layouts and an offline calculator share one search box, one Quick Bar (`Alt+1`–`Alt+5`) and one set of keybindings.
+Replace six utilities with one shortcut. Applications, clipboard history, snippets, scripts, window layouts and an offline calculator share one search box and one set of keybindings.
 
 <table>
 <tr>
@@ -53,7 +53,7 @@ Ansa ranks applications, commands, snippets, scripts, clipboard entries and wind
 
 ### Clipboard history, sealed at rest
 
-Text, images, files and links are searchable in one place, with type filters, pause and private mode. Optional local OCR makes text inside images and PDFs searchable and copyable — using Windows' built-in OCR on Windows, or local Tesseract when installed on macOS/Linux. Press `Space` for Quick Look (including audio/video previews for copied files), drag rows into other apps, and use `Copy Text`, `Copy Path`, `Open` and `Show in Folder` from the action panel. Captured items are sealed with Windows DPAPI before they touch disk. A copied link is previewed with one bounded request to that link's host — the only outbound request the launcher makes while its optional AI, web search, MCP and extension features stay off (the default).
+Text, images, files and links are searchable in one place, with type filters, pause and private mode. Optional local OCR makes text inside images and PDFs searchable and copyable — using Windows' built-in OCR on Windows, or local Tesseract when installed on macOS/Linux. Press `Space` for Quick Look (including audio/video previews for copied files), drag rows into other apps, and use `Copy Text`, `Copy Path`, `Open` and `Show in Folder` from the action panel. Captured items are sealed with the operating system's protection — Windows DPAPI, macOS Keychain or Linux Secret Service — before they touch disk. A copied link is previewed with one bounded request to that link's host — the only outbound request the launcher makes while its optional AI, web search, MCP and extension features stay off (the default).
 [Privacy and security →](#privacy-and-security)
 
 </td>
@@ -118,7 +118,7 @@ Type `=12*(3+4)`, `=240*15%`, `=10 km to mi` or `=2^10`. Ansa parses expressions
 
 ### Make it yours
 
-Switch between light and dark, solid and glass, compact and expanded. Record a new global shortcut, enable a single tap of the Windows key, run Ansa as a normal desktop window, or choose which Quick Bar scopes appear. Settings shows the version you are actually running.
+Switch between light and dark, solid and glass, compact and expanded. Record a new global shortcut, enable a single tap of the Windows key on Windows, run Ansa as a normal desktop window, and use platform-aware settings. Settings shows the version you are actually running.
 
 </td>
 <td width="50%">
@@ -127,17 +127,18 @@ Switch between light and dark, solid and glass, compact and expanded. Record a n
 </tr>
 </table>
 
-Also in the box: a sandboxed WebAssembly extension runtime with an in-app **Extension Store** that installs official extension packages from [useansa/extensions](https://github.com/useansa/extensions) on demand - WebAssembly plugins run with no imports, memory/instruction limits and host-checked capabilities - Color Picker (HEX/RGB/HSL/HSV/HWB/CMYK/OKLCH, CSS names, saved favorites), Spotify (media controls, app/web search, optional Spotify OAuth login and catalog search), GitHub (live repository/issue/PR/user/code search, your pull requests/issues/notifications/repositories via a token or GitHub CLI login) and Homebrew (search, installed/upgrades lists, install/uninstall/upgrade, doctor, cleanup) - plus your own JSON manifest commands with no third-party code running inside ansa; emoji search over a licensed Unicode 16.0 dataset; an isolated `--demo` profile that resets on every launch; and a compact mode for smaller screens.
+Also in the box: a sandboxed WebAssembly extension runtime with an in-app **Extension Store** that installs official extension packages from [useansa/extensions](https://github.com/useansa/extensions) on demand - WebAssembly plugins run with no imports, memory/instruction limits and host-checked capabilities - Color Picker (HEX/RGB/HSL/HSV/HWB/CMYK/OKLCH, CSS names, saved favorites), Spotify (media controls, app/web search, optional Spotify OAuth login and catalog search), GitHub (live repository/issue/PR/user/code search, your pull requests/issues/notifications/repositories via a token or GitHub CLI login) and Homebrew (search, installed/upgrades lists, install/uninstall/upgrade, doctor, cleanup) - plus your own JSON manifest commands with no third-party code running inside ansa; **Open Camera** (preview a connected camera, switch devices, mirror the preview and save a photo); **Confetti**; emoji and symbol search over a licensed Unicode 16.0 dataset; a local **File Search** index; an isolated `--demo` profile that resets on every launch; and a compact mode for smaller screens. These features are implemented across Windows, macOS and Linux, with platform-specific notes where needed.
 
 ## Quick start
 
+Shortcuts below use `Ctrl`/`Alt` spelling; on macOS, Ansa shows the native Command/Option key labels.
+
 | Shortcut | Action |
 |---|---|
-| `Ctrl+Space` | Show or hide the launcher |
-| `Win` (tap) | Show or hide the launcher, when enabled in Settings |
-| type | Search apps, commands, snippets, scripts, clipboard history and windows |
+| `Ctrl+Space` | Show or hide the launcher (default shortcut) |
+| `Win` (tap) | Show or hide the launcher, when enabled in Settings (Windows) |
+| type | Search apps, commands, snippets, scripts, clipboard history, files and windows |
 | `Enter` | Run the selected result |
-| `Alt+1` … `Alt+5` | Clipboard, Calculator, Snippets, Scripts, Windows |
 | `Ctrl+Shift+V` | Open clipboard history (default shortcut) |
 | `Ctrl+Shift+Alt+V` | Paste the next clipboard entry sequentially (default shortcut) |
 | `Ctrl+K` | Action panel: favourite, alias, hotkey, reorder, clipboard actions |
@@ -148,7 +149,7 @@ Also in the box: a sandboxed WebAssembly extension runtime with an in-app **Exte
 | `Escape` | Close the current layer, then the launcher |
 | `Ctrl+Q` | Quit |
 
-Type `=2+2` for the calculator, `color #ff6600` for the Color Picker, or `clipboard`, `snippets`, `scripts`, `windows` or `extensions` to enter those surfaces. Extensions are documented in [docs/extensions.md](docs/extensions.md). In clipboard history, `Ctrl+P` cycles the type filter, `Ctrl+1`…`Ctrl+9` and `Ctrl+0` paste the first ten visible pinned items, `Space` opens Quick Look, `Ctrl+Enter` runs the secondary activation (swapped with `Enter` by the default-action setting), and `Alt+Up`/`Alt+Down` reorder a pinned entry. Type `About Ansa` or `Settings` for those panels. With a result selected, `Ctrl+K` opens the action panel; arrows or `Ctrl+N` / `Ctrl+P` move, `Tab` reaches footer controls, and `Escape` leaves one layer at a time.
+Type `=2+2` for the calculator, `color #ff6600` for the Color Picker, or `clipboard`, `snippets`, `scripts`, `windows`, `files`, `emoji` or `extensions` to enter those surfaces. Extensions are documented in [docs/extensions.md](docs/extensions.md). In clipboard history, `Ctrl+P` cycles the type filter, `Ctrl+1`…`Ctrl+9` and `Ctrl+0` paste the first ten visible pinned items, `Space` opens Quick Look, `Ctrl+Enter` runs the secondary activation (swapped with `Enter` by the default-action setting), and `Alt+Up`/`Alt+Down` reorder a pinned entry. Type `About Ansa` or `Settings` for those panels. With a result selected, `Ctrl+K` opens the action panel; arrows or `Ctrl+N` / `Ctrl+P` move, `Tab` reaches footer controls, and `Escape` leaves one layer at a time.
 
 ### Deeplinks
 
@@ -186,7 +187,7 @@ Read [PRIVACY.md](PRIVACY.md) for what is stored where and what leaves the devic
 <summary>Is Ansa available on macOS or Linux?</summary>
 <br />
 
-Not as a supported build. Windows 11 x64 is the only tested platform today. macOS and Linux adapters exist in the tree and are exercised in hosted CI, but native acceptance, packaging and one distribution format per platform are still on the [roadmap](ROADMAP.md). The hero art points at where the project is going; today only Windows is supported.
+Yes. Ansa implements the same core features on Windows, macOS and Linux — applications, clipboard history, snippets, scripts, window layouts, calculator, File Search, extensions, AI and Quick Actions — with native OS integration on each. A few integrations are necessarily platform-specific or limited by the OS; those are detailed in the docs. There are no published packaged builds yet, so build from source today and see the [roadmap](ROADMAP.md) for remaining work.
 
 </details>
 
@@ -202,7 +203,7 @@ No. Ansa has no account, sign-in, paid tier, analytics, telemetry or crash repor
 <summary>What happens to my clipboard history and secrets?</summary>
 <br />
 
-Clipboard history only records while Ansa is running, can be paused, and has a private mode. Captured items are sealed with the operating system's user-bound protection before they are written to disk. Optional OCR runs locally on your device (Windows OCR or a local Tesseract install); extracted text is stored encrypted with the item and never uploaded. Password managers are excluded by default and you can exclude any application. Any process running as you can ask the OS to unseal history, and credential filtering is heuristic — do not treat the clipboard as a vault for secrets. Deleting `%LOCALAPPDATA%\Ansa\alpha` removes the history permanently. [PRIVACY.md](PRIVACY.md) has the exact details.
+Clipboard history only records while Ansa is running, can be paused, and has a private mode. Captured items are sealed with the operating system's user-bound protection before they are written to disk. Optional OCR runs locally on your device (Windows OCR or a local Tesseract install); extracted text is stored encrypted with the item and never uploaded. Password managers are excluded by default and you can exclude any application. Any process running as you can ask the OS to unseal history, and credential filtering is heuristic — do not treat the clipboard as a vault for secrets. Deleting the Ansa data directory removes the history permanently. [PRIVACY.md](PRIVACY.md) has the exact per-platform paths.
 
 </details>
 
@@ -222,7 +223,7 @@ Ansa has both optional surfaces, and both are explicit about their boundaries.
 <summary>Are there builds I can download? Does Ansa update itself?</summary>
 <br />
 
-Not yet. Ansa has no published builds while it is in development, so there is nothing to download and no auto-update. Build from source to run it. Code signing and a signed, opt-in update manifest are on the roadmap.
+Not yet. Ansa has no published builds while it is in development, so there is nothing to download and no auto-update. Build from source to run it. Code signing, platform packaging and a signed, opt-in update manifest are on the roadmap.
 
 </details>
 
@@ -238,7 +239,7 @@ Launch the desktop binary with `--demo`. Demo mode opens an isolated profile und
 <summary>What is missing right now?</summary>
 <br />
 
-Real gaps: Packaged (MSIX) app switching is still open, quicklink authoring in the desktop is incomplete, and screen-reader support and physical IME behaviour are unverified. Two consecutive weeks of daily-use dogfooding, clean-machine install/upgrade evidence, code signing and auto-update are also not done. [ROADMAP.md](ROADMAP.md) lists what blocks the first stable release and what "done" means for each item.
+Real gaps remain: finishing the current launcher UI and parity work, extension platform depth, offline dictation, a refreshed onboarding flow, wider everyday workflows, signed packaging and verified updates, and native accessibility and physical-input verification across platforms. Two consecutive weeks of daily-use dogfooding and clean-machine install/upgrade evidence are also not done. [ROADMAP.md](ROADMAP.md) lists current work at a high level and what "done" means for each item.
 
 </details>
 
@@ -278,37 +279,51 @@ a separate scope from the CLI while Ansa is running, pass `--data-dir`.
 
 Ansa is under active development and has no published builds yet. It is a real launcher with real gaps. CI runs formatting, Clippy, workspace tests and doctests, dependency-inventory and version checks, and native smoke checks on Windows, macOS and Linux. The repository's ranking path over a 10,000-command corpus measures p95 ≤ 2.6 ms (query/ranking cost, not end-to-end input latency).
 
-What is **not** verified, and is therefore not claimed: screen-reader support, physical IME behaviour, two consecutive weeks of daily use, clean-machine install and upgrade, macOS/Linux native acceptance, and performance parity with other launchers. [ROADMAP.md](ROADMAP.md) is ordered by what blocks a stable release and has no invented dates.
+What is **not** verified, and is therefore not claimed: screen-reader support, physical IME behaviour, two consecutive weeks of daily use, clean-machine install and upgrade, signed or packaged builds on any platform, and performance parity with other launchers. macOS and Linux run in hosted CI and native smoke checks, but physical-hardware acceptance and platform packaging remain open. [ROADMAP.md](ROADMAP.md) is ordered by what is next and has no invented dates.
 
 ## Build and run
 
-There are no published builds yet; Ansa runs from source.
+There are no published builds yet; Ansa runs from source on Windows, macOS and Linux.
 
-**Prerequisites:** Windows 11 x64, Rust 1.100.1 (pinned by `rust-toolchain.toml`), the Visual Studio C++ Build Tools with the Windows SDK (linker and `rc.exe`), and Python 3.11+ for the repository tooling. The icons and fonts the binary embeds are already in `assets/` and `crates/ui-rune/assets/`.
+**Prerequisites:** Rust 1.100.1 (pinned by `rust-toolchain.toml`), Python 3.11+ for the repository tooling, and the platform build tools:
 
-```powershell
+- **Windows 11 x64:** Visual Studio C++ Build Tools with the Windows SDK (linker and `rc.exe`).
+- **macOS 12+:** Xcode Command Line Tools.
+- **Linux:** a C/C++ toolchain (`build-essential`, `clang`, `lld`, `pkg-config`) and the X11/Wayland, fontconfig/freetype and Vulkan development packages listed in [`docs/build/linux-wsl.md`](docs/build/linux-wsl.md).
+
+The icons and fonts the binary embeds are already in `assets/` and `crates/ui-rune/assets/`.
+
+```sh
 rustup toolchain install 1.100.1 --component rustfmt clippy
 cargo run --locked -p ansa-desktop            # the launcher
 cargo run --locked -p ansa-desktop -- --demo  # isolated demo profile
 cargo test --workspace --locked               # workspace tests
 cargo clippy --workspace --all-targets --locked -- -D warnings
-pwsh -File scripts/validate.ps1               # the full local gate
+pwsh -File scripts/validate.ps1               # full local gate, where PowerShell is installed
 ```
+
+On macOS, `scripts/macos/bundle.sh` builds `ansa.app` with the `ansa:` URL scheme and camera usage description. On Linux, `scripts/linux/build.sh` builds the desktop binary and `docs/build/linux-wsl.md` describes the native fixtures.
 
 | | |
 |---|---|
-| OS | Windows 11 x64 (tested). Windows 10 and ARM64 emulation are not tested. |
-| Graphics | A Direct3D-capable GPU and driver; glass needs Windows 11 transparency effects. |
+| OS | Windows 11 x64, macOS 12+, and Linux (X11 and Wayland). See [Roadmap](ROADMAP.md) for remaining platform gaps. |
+| Graphics | A working GPU and driver for the native Rune renderer. Glass uses OS compositing where available and falls back to solid. |
 | Disk | About 15 MB built. |
-| Privileges | Standard user. Ansa never requires administrator rights. |
-| Network | Optional. Only link previews make a request, and only to the host of the link. |
-| Data | `%LOCALAPPDATA%\Ansa\alpha`. Override it with `ANSA_DATA_DIR`. |
+| Privileges | Standard user. Ansa never requires administrator or root rights. |
+| Network | Optional. Only link previews make a request, and only to the host of the link, unless you enable optional network features. |
+| Data | Platform data directory (see below). Override it with `ANSA_DATA_DIR`. |
 
 On first launch the launcher opens its setup card: choose a shortcut, then finish or try opening an app. Run `Start Setup` again later to change it.
 
-**Try the demo profile.** After building, run `target\debug\ansa-desktop.exe --demo`. It opens an isolated profile seeded with placeholder apps, clipboard items, snippets, scripts and windows, resets on every launch, and never reads or writes your real profile. The screenshots above were captured from that profile.
+**Try the demo profile.** After building, run `target\debug\ansa-desktop.exe --demo` on Windows, or `target/debug/ansa-desktop --demo` on macOS and Linux. It opens an isolated profile seeded with placeholder apps, clipboard items, snippets, scripts and windows, resets on every launch, and never reads or writes your real profile. The screenshots above were captured from that profile.
 
-Runtime data stays in `%LOCALAPPDATA%\Ansa\alpha`. Removing the binary does not remove it, so favourites, snippets and quicklinks persist between runs. Build, CI and toolchain notes live in [`docs/build/`](docs/build/README.md).
+| Platform | Default data directory |
+|---|---|
+| Windows | `%LOCALAPPDATA%\Ansa\alpha` |
+| macOS | `~/Library/Application Support/Ansa/alpha` |
+| Linux | `$XDG_DATA_HOME/Ansa/alpha` or `~/.local/share/Ansa/alpha` |
+
+Runtime data stays in the platform data directory. Removing the binary does not remove it, so favourites, snippets and quicklinks persist between runs. Build, CI and toolchain notes live in [`docs/build/`](docs/build/README.md).
 
 ## Contributing
 

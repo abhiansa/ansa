@@ -1,74 +1,81 @@
 # Roadmap
 
-Ansa is in a public **alpha**: `0.1.0-alpha.1`. This roadmap is ordered by what
-blocks a stable release, not by what is most fun. Dates are deliberately absent —
-there is no funded team, and a missed date is worse than no date. Each item says
-what "done" means.
+Ansa is in active development. This roadmap is ordered by what is next, not by
+what is most fun. Dates are deliberately absent — there is no funded team, and a
+missed date is worse than no date. Each item says what "done" means.
 
-Each item below says what "done" means, and nothing here claims more than the
-tests in this repository show.
+Nothing here claims more than the tests in this repository show.
 
-## Now — closing the alpha gaps (blocks `0.1.0`)
+## Now — active work
 
-1. **Dogfood the build for two consecutive weeks.**
-   Done means: a dated log with real use, every keyboard/focus/summon regression
-   filed and dispositioned in the issue tracker.
-2. **Clean-machine acceptance.**
-   Done means: install, first run, primary workflows, restart, settings
-   persistence, uninstall and reinstall executed on a machine that never had a
-   Rust toolchain, with the results recorded — including what the installer does
-   when a previous version is running.
-3. **Accessibility.**
-   Done means: an NVDA or Narrator pass over the launcher and action panel with
-   findings either fixed or documented as accepted gaps, plus a keyboard-only
-   journey with no focus trap. Today this is unverified and is the largest
-   usability risk in the product.
-4. **Focus and summon reliability on physical hardware.**
-   Done means: real re-focus after activation, real IME composition, real
-   hotkey conflict handling on a physical keyboard — not the synthetic stages.
-5. **Persist ranking signals.**
-   Done means: favourites, usage counts and recency survive a restart and the
-   private-mode contract is visible in the UI.
-6. **Quicklink authoring in the desktop.**
-   Done means: create/edit/preview/delete in the launcher, argument entry for
-   templated URLs, and no CLI-only workflow left in the primary path.
+1. **Launcher experience parity.** Finish the current visual and interaction
+   pass over launcher search, results, icons, actions and window presentation so
+   the experience is consistent on every platform.
+   Done means: the refreshed surfaces ship together with keyboard, focus and
+   accessibility checks.
 
-## Next — file and window parity (targets `0.2`)
+2. **Extension platform foundations.** Complete the next layer of extension UI,
+   preferences, lifecycle behavior and host capabilities while keeping the same
+   sandbox and review boundaries.
+   Done means: extensions can use the new capabilities safely and existing
+   official packages continue to work.
 
-7. **File search.** The launcher and [CLI](README.md#file-search) use the local
-   index. Onboarding, native platform acceptance and whole-drive performance
-   measurements remain open.
-8. **Desktop icon rendering** for discovered applications, from the existing ICO
-   extraction path.
-9. **Packaged (MSIX) application switching**, or a documented decision that it
-   stays unsupported.
-10. **Update check.** A signed manifest the user opts into, with signature
-    verification and no silent install. Blocked on code signing.
+3. **Offline dictation.** Add on-device dictation as an optional capability with
+   no cloud dependency.
+   Done means: dictation works locally, follows the existing permission and
+   privacy model, and has documented platform limits.
 
-## Later — the parts that need a stable base
+## Next — product depth
 
-11. **Code signing and notarisation.** Windows first; macOS when macOS support
-    becomes a claim rather than an adapter.
-12. **macOS and Linux native acceptance.** Lifecycle, focus, clipboard, vault and
-    window paths on real hardware, one distribution format per platform.
-13. **Extension or command plugins.** `0.1` ships a sandboxed WebAssembly
-    plugin runtime and an in-app store that installs official Color Picker,
-    Spotify, GitHub and Homebrew code packages on demand from
-    [useansa/extensions](https://github.com/useansa/extensions), plus
-    user-installed JSON manifests limited to HTTPS-open and copy actions. Each
-    official extension is its own folder with Rust source, a SHA-256-pinned
-    `extension.wasm`, and no imports in the `wasmi` sandbox. Spotify includes
-    first-party Authorization Code + PKCE login with vault-sealed tokens.
-    Third-party catalog hosting, background refresh, third-party OAuth and
-    Raycast compatibility remain unplanned until a separately reviewed
-    publishing/sandbox model exists; see [docs/extensions.md](docs/extensions.md).
-14. **MCP / agent surfaces — initial opt-in slice landed.** AI providers,
-    sealed chat history, Quick AI, AI Chat, web search, MCP servers with an
-    explicit trust model and Quick Actions are implemented behind off-by-default
-    switches. Still open: wider provider/platform acceptance, OAuth refresh and
-    remote MCP compatibility testing, and native accessibility acceptance on
-    macOS/Linux.
-15. **Localisation.** Requires externalised strings first.
+4. **Onboarding refresh.** Rework first-run setup so it introduces the full
+   product, including optional AI and extensions, in a short, clear flow.
+   Done means: new users reach a working launcher with their choices and can
+   revisit setup later.
+
+5. **Everyday launcher workflows.** Deepen the core launcher experience across
+   discovery, productivity and system actions while keeping it keyboard-first
+   and local by default.
+   Done means: the workflows are complete enough to replace the separate tools
+   they stand in for, with consistent behavior across Windows, macOS and Linux.
+
+6. **AI and agent surfaces.** Expand the optional assistant experience, its
+   local and remote integrations, and its context-aware actions without
+   changing the off-by-default privacy boundary.
+   Done means: the new surfaces have clear permission, data-handling and
+   cross-platform acceptance.
+
+7. **Extension ecosystem.** Provide a supported path for building, testing,
+   publishing and managing community extensions on the same sandbox.
+   Done means: a developer can take an extension from source to a reviewed
+   package with documented compatibility and permission rules.
+
+8. **Platform integration and accessibility.** Close remaining native gaps on
+   Windows, macOS and Linux, including system integration, input and
+   accessibility behavior.
+   Done means: each platform has verified native acceptance for core journeys
+   and documented limits where the OS constrains behavior.
+
+## Later — release and resilience
+
+9. **Distribution and updates.** Publish signed installers and a verified,
+   opt-in update path with clear release channels.
+   Done means: users can install, upgrade and recover without building from
+   source, and signatures are verifiable.
+
+10. **Portability and backup.** Make settings and personal data portable with
+    optional encrypted backup and restore.
+    Done means: users can move profiles or recover from backup without an
+    account, and secrets are never included.
+
+11. **Personal knowledge and organization.** Add local-first ways to capture and
+    organize information within the launcher.
+    Done means: the experience stays keyboard-first, local and consistent across
+    platforms.
+
+12. **Local insights.** Offer an optional, entirely on-device usage recap that
+    respects privacy.
+    Done means: it is off by default, clearly explained, and excludes sensitive
+    content.
 
 ## Explicitly not planned
 
