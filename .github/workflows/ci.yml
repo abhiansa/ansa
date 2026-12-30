@@ -136,21 +136,17 @@ jobs:
 
   test:
     name: ${{ matrix.os }}
-    runs-on: ${{ matrix.runs_on }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            runs_on: windows-latest
+        os:
+          - windows-latest
           # Offstage OSS CI runner: the native startup smoke launches a real
-          # Rune window, so the macOS job needs a desktop session. Include the
-          # self-hosted label so GitHub routes the job to the Offstage runner.
-          - os: offstage-macos-gui
-            runs_on: [self-hosted, offstage-macos-gui]
-          - os: ubuntu-latest
-            runs_on: ubuntu-latest
+          # Rune window, so the macOS job needs a desktop session.
+          - offstage-macos-gui
+          - ubuntu-latest
     steps:
       - name: Check out
         uses: actions/checkout@v4
