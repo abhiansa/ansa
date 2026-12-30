@@ -45,6 +45,8 @@
 #[cfg(windows)]
 mod console;
 #[cfg(windows)]
+mod file_actions;
+#[cfg(windows)]
 mod grab;
 #[cfg(not(windows))]
 use std::path::Path;
@@ -100,6 +102,8 @@ mod window_icon;
 
 #[cfg(windows)]
 pub use console::attach_parent_console;
+#[cfg(windows)]
+pub use file_actions::{share_file, trash_file};
 pub use focus::{
     capture_foreground_target, dismiss_launcher, launcher_is_foreground, FocusRestoreOutcome,
     FocusTarget,
