@@ -202,6 +202,7 @@ dependencies = [
  "globset",
  "notify",
  "rusqlite",
+ "serde",
  "tempfile",
  "unicode-normalization",
 ]
@@ -245,6 +246,7 @@ version = "0.1.0"
 dependencies = [
  "ansa-clipboard",
  "windows",
+ "windows-collections",
  "windows-numerics",
 ]
 
@@ -341,6 +343,7 @@ dependencies = [
  "dua-core",
  "getrandom 0.4.3",
  "image",
+ "jiff",
  "rune",
  "serde",
  "serde_json",

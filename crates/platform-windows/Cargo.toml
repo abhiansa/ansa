@@ -14,6 +14,9 @@ path = "src/lib.rs"
 [target.'cfg(windows)'.dependencies]
 ansa-clipboard = { path = "../clipboard" }
 windows = { version = "=0.61.3", features = [
+    "ApplicationModel_DataTransfer",
+    "Foundation",
+    "Storage_Search",
     "System",
     "UI_Composition",
     "UI_Composition_Desktop",
@@ -39,3 +42,4 @@ windows = { version = "=0.61.3", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-numerics = "=0.2.0"
+windows-collections = "=0.2.0"
