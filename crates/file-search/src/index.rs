@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::fs::{self, FileType, ReadDir};
+use std::fs::{self, Metadata, ReadDir};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,7 +13,13 @@ use crate::paths::{self, CACHE_DIRECTORY, DATABASE_FILE, MAX_DEPTH, Scope};
 use crate::query::{self, FileQuery, FileResult, fold};
 
 const APPLICATION_ID: i64 = 0x4146_494c; // AFIL
-const VERSION: i64 = 2;
+const VERSION: i64 = 4;
+
+const ADD_BROWSE_COLUMNS: &str = "
+    ALTER TABLE entries ADD COLUMN parent BLOB;
+    ALTER TABLE entries ADD COLUMN modified INTEGER;
+    CREATE INDEX entries_by_parent ON entries(parent, is_directory DESC, name);
+    CREATE INDEX entries_by_modified ON entries(is_directory, modified DESC, id);";
 
 const SCHEMA: &str = "
     CREATE TABLE state (generation INTEGER NOT NULL, include_hidden INTEGER NOT NULL);
@@ -25,11 +31,16 @@ const SCHEMA: &str = "
         path BLOB NOT NULL UNIQUE,
         name TEXT NOT NULL,
         extension TEXT NOT NULL,
-        is_directory INTEGER NOT NULL
+        is_directory INTEGER NOT NULL,
+        parent BLOB,
+        modified INTEGER,
+        created INTEGER
     );
     CREATE INDEX entries_by_name ON entries(name);
     CREATE INDEX entries_by_extension ON entries(extension, name);
     CREATE INDEX entries_by_kind ON entries(is_directory, name);
+    CREATE INDEX entries_by_parent ON entries(parent, is_directory DESC, name);
+    CREATE INDEX entries_by_modified ON entries(is_directory, modified DESC, id);
     CREATE VIRTUAL TABLE path_fts USING fts5(
         search_path, content='', contentless_delete=1, detail=none,
         tokenize='trigram case_sensitive 1'
@@ -80,6 +91,27 @@ impl FileIndex {
         query::search(&snapshot, query)
     }
 
+    /// Returns the configured directory roots from the requested snapshot.
+    pub fn roots_at(&self, revision: i64) -> Result<Vec<FileResult>, Error> {
+        let snapshot = self.0.unchecked_transaction()?;
+        if revision == 0 || revision != generation(&snapshot)? {
+            return Err(Error::Superseded);
+        }
+        let mut stmt = snapshot.prepare(
+            "SELECT scope.path FROM scope JOIN entries ON entries.path = scope.path
+             WHERE scope.is_root = 1 AND entries.is_directory = 1 ORDER BY scope.path",
+        )?;
+        let mut rows = stmt.query([])?;
+        let mut roots = Vec::new();
+        while let Some(row) = rows.next()? {
+            roots.push(FileResult {
+                path: paths::decode(row.get(0)?)?,
+                kind: crate::FileKind::Directory,
+            });
+        }
+        Ok(roots)
+    }
+
     /// Searches only if the same scope is still committed. Useful for hosts
     /// that have applied a specific policy alongside a separate index writer.
     pub fn search_at(
@@ -124,11 +156,17 @@ impl Indexer {
                 tx.pragma_update(None, "application_id", APPLICATION_ID)?;
                 tx.pragma_update(None, "user_version", VERSION)?;
             }
-            (APPLICATION_ID, 1) => {
-                tx.execute_batch(
-                    "ALTER TABLE state ADD COLUMN include_hidden INTEGER NOT NULL DEFAULT 1;
-                     CREATE TABLE ignore_patterns (pattern TEXT PRIMARY KEY);",
-                )?;
+            (APPLICATION_ID, version @ (1..=3)) => {
+                if version == 1 {
+                    tx.execute_batch(
+                        "ALTER TABLE state ADD COLUMN include_hidden INTEGER NOT NULL DEFAULT 1;
+                         CREATE TABLE ignore_patterns (pattern TEXT PRIMARY KEY);",
+                    )?;
+                }
+                if version < 3 {
+                    tx.execute_batch(ADD_BROWSE_COLUMNS)?;
+                }
+                tx.execute_batch("ALTER TABLE entries ADD COLUMN created INTEGER;")?;
                 tx.pragma_update(None, "user_version", VERSION)?;
             }
             (APPLICATION_ID, VERSION) => (),
@@ -294,7 +332,7 @@ impl Indexer {
     }
 }
 
-fn identity(conn: &Connection) -> Result<(i64, i64), Error> {
+pub(crate) fn identity(conn: &Connection) -> Result<(i64, i64), Error> {
     Ok((
         conn.pragma_query_value(None, "application_id", |row| row.get(0))?,
         conn.pragma_query_value(None, "user_version", |row| row.get(0))?,
@@ -302,7 +340,7 @@ fn identity(conn: &Connection) -> Result<(i64, i64), Error> {
 }
 
 fn check_version(conn: &Connection) -> Result<(), Error> {
-    if matches!(identity(conn)?, (APPLICATION_ID, 1 | VERSION)) {
+    if matches!(identity(conn)?, (APPLICATION_ID, 1..=VERSION)) {
         Ok(())
     } else {
         Err(Error::IncompatibleIndex)
@@ -357,11 +395,15 @@ impl<'a> Scan<'a> {
         check_cancel(cancel)?;
         Ok(Self {
             insert: tx.prepare(
-                "INSERT INTO entries(path, name, extension, is_directory)
-                 VALUES (?1, ?2, ?3, ?4)
+                "INSERT INTO entries(path, name, extension, is_directory, parent, modified, created)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
                  ON CONFLICT(path) DO UPDATE SET
-                     is_directory = excluded.is_directory, extension = excluded.extension
-                 WHERE entries.is_directory != excluded.is_directory",
+                     is_directory = excluded.is_directory, extension = excluded.extension,
+                     parent = excluded.parent, modified = excluded.modified, created = excluded.created
+                 WHERE entries.is_directory != excluded.is_directory
+                    OR entries.parent IS NOT excluded.parent
+                    OR entries.modified IS NOT excluded.modified
+                    OR entries.created IS NOT excluded.created",
             )?,
             seen: track_seen
                 .then(|| {
@@ -398,6 +440,7 @@ impl<'a> Scan<'a> {
         };
         #[cfg(windows)]
         if start != root
+            && !paths::is_cloud_file(&target)
             && start.canonicalize().is_ok_and(|actual| {
                 paths::path_text(&actual.to_string_lossy())
                     != paths::path_text(&start.to_string_lossy())
@@ -407,7 +450,7 @@ impl<'a> Scan<'a> {
             // Keep its row deleted; the new spelling arrives as a separate path.
             return Ok(());
         }
-        self.record(start, target.file_type())?;
+        self.record(start, &target)?;
         let mut dirs = Vec::<(usize, ReadDir)>::new();
         if target.is_dir()
             && depth < MAX_DEPTH
@@ -442,21 +485,17 @@ impl<'a> Scan<'a> {
             if !(kind.is_dir() || kind.is_file()) {
                 continue;
             }
-            // Unix needs device metadata only for directories. Windows uses
-            // the attributes returned by directory enumeration for reparse points.
-            if kind.is_dir() || cfg!(windows) {
-                let Some(meta) = self.filesystem(entry.metadata(), false) else {
-                    continue;
-                };
-                if paths::is_link(&meta)
-                    || !paths::same_volume(&volume, &meta)
-                    || (!scope.include_hidden && paths::is_hidden(&meta))
-                {
-                    continue;
-                }
+            let Some(meta) = self.filesystem(entry.metadata(), false) else {
+                continue;
+            };
+            if (paths::is_link(&meta) && !paths::is_cloud_file(&meta))
+                || (meta.is_dir() && !paths::same_volume(&volume, &meta))
+                || (!scope.include_hidden && paths::is_hidden(&meta))
+            {
+                continue;
             }
-            self.record(&path, kind)?;
-            if kind.is_dir()
+            self.record(&path, &meta)?;
+            if meta.is_dir()
                 && depth < MAX_DEPTH
                 && let Some(dir) = self.filesystem(fs::read_dir(&path), false)
             {
@@ -466,22 +505,32 @@ impl<'a> Scan<'a> {
         check_cancel(self.cancel)
     }
 
-    fn record(&mut self, path: &Path, kind: FileType) -> Result<(), Error> {
-        let Some(name) = path.file_name() else {
-            return Ok(());
-        };
+    fn record(&mut self, path: &Path, meta: &Metadata) -> Result<(), Error> {
+        let kind = meta.file_type();
         if !(kind.is_dir() || kind.is_file()) {
             return Ok(());
         }
-        let name = fold(&name.to_string_lossy());
+        let name = fold(
+            &path
+                .file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy(),
+        );
         let extension = path
             .extension()
             .filter(|_| kind.is_file())
             .map(|ext| fold(&ext.to_string_lossy()))
             .unwrap_or_default();
         let key = paths::encode(path);
-        self.insert
-            .execute(params![key, name, extension, kind.is_dir()])?;
+        self.insert.execute(params![
+            key,
+            name,
+            extension,
+            kind.is_dir(),
+            path.parent().map(paths::encode),
+            meta.modified().ok().map(query::unix_seconds),
+            meta.created().ok().map(query::unix_seconds)
+        ])?;
         if let Some(seen) = &mut self.seen {
             seen.execute([key])?;
         }

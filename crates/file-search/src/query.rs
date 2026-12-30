@@ -1,9 +1,13 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
-use std::path::PathBuf;
+use std::fs::Metadata;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::functions::{Context, FunctionFlags};
 use rusqlite::types::Value;
 use rusqlite::{Connection, params_from_iter};
+use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::{Error, paths};
@@ -21,6 +25,89 @@ pub enum FileKind {
     Directory,
 }
 
+/// Extension-based file groups; classification does not read file contents.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileCategory {
+    /// Common raster and vector image formats.
+    Images,
+    /// Text, office documents, and PDFs.
+    Documents,
+    /// Common audio and video formats.
+    Media,
+    /// Compressed archives.
+    Archives,
+}
+
+impl FileCategory {
+    /// Category names accepted by frontends.
+    pub const ALL: [Self; 4] = [Self::Images, Self::Documents, Self::Media, Self::Archives];
+
+    /// Lowercase category name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Images => "images",
+            Self::Documents => "documents",
+            Self::Media => "media",
+            Self::Archives => "archives",
+        }
+    }
+
+    fn predicate(self) -> &'static str {
+        match self {
+            Self::Images => {
+                "extension IN ('png','jpg','jpeg','gif','webp','bmp','ico','svg','avif','heic','tif','tiff')"
+            }
+            Self::Documents => {
+                "extension IN ('txt','md','pdf','doc','docx','odt','rtf','csv','xls','xlsx','ods','ppt','pptx','odp','epub')"
+            }
+            Self::Media => {
+                "extension IN ('mp3','aac','flac','ogg','opus','wav','m4a','mp4','mov','avi','mkv','webm','m4v','wmv')"
+            }
+            Self::Archives => "extension IN ('zip','7z','rar','tar','gz','bz2','xz','zst','tgz')",
+        }
+    }
+}
+
+/// Whole seconds since the Unix epoch, rounded down.
+pub fn unix_seconds(time: SystemTime) -> i64 {
+    match time.duration_since(UNIX_EPOCH) {
+        Ok(duration) => duration.as_secs().try_into().unwrap_or(i64::MAX),
+        Err(error) => {
+            let duration = error.duration();
+            let seconds = duration
+                .as_secs()
+                .saturating_add(u64::from(duration.subsec_nanos() != 0));
+            -i64::try_from(seconds).unwrap_or(i64::MAX)
+        }
+    }
+}
+
+/// Sort order for direct folder listings, with folders first.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub enum FolderSort {
+    /// Alphabetical filename order.
+    #[default]
+    Name,
+    /// Newest modification date first.
+    Modified,
+    /// Newest creation date first; unknown dates are sorted last.
+    Created,
+}
+
+impl FolderSort {
+    /// Sort orders supported by the file browser.
+    pub const ALL: [Self; 3] = [Self::Name, Self::Modified, Self::Created];
+
+    /// The name of the sort option.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Name => "Name",
+            Self::Modified => "Date Modified",
+            Self::Created => "Date Created",
+        }
+    }
+}
+
 /// A case-insensitive query over cached names and full paths.
 #[derive(Clone, Debug)]
 pub struct FileQuery<'a> {
@@ -31,6 +118,18 @@ pub struct FileQuery<'a> {
     pub extension: Option<&'a str>,
     /// Return only regular files or only directories.
     pub kind: Option<FileKind>,
+    /// Optional group of extensions.
+    pub category: Option<FileCategory>,
+    /// Inclusive lower bound on modification time, in Unix seconds.
+    pub modified_since: Option<i64>,
+    /// Limit results to direct children of an indexed directory.
+    pub folder: Option<&'a Path>,
+    /// Order of direct children when a folder is supplied.
+    pub folder_sort: FolderSort,
+    /// Return recently modified files first when no text is supplied.
+    pub recent: bool,
+    /// Restrict results to a list of exact native paths.
+    pub paths: Option<&'a [PathBuf]>,
     /// Maximum results; clamped to [`MAX_RESULTS`].
     pub limit: usize,
 }
@@ -42,6 +141,12 @@ impl<'a> FileQuery<'a> {
             text,
             extension: None,
             kind: None,
+            category: None,
+            modified_since: None,
+            folder: None,
+            folder_sort: FolderSort::Name,
+            recent: false,
+            paths: None,
             limit: 100,
         }
     }
@@ -60,29 +165,33 @@ impl FileResult {
     /// Checks that this path is still an ordinary file or directory of the
     /// indexed kind, without traversing a replaced symlink or reparse point.
     pub fn is_current(&self) -> bool {
+        self.metadata().is_some()
+    }
+
+    /// Reads metadata without following symlinks or reparse directories.
+    pub fn metadata(&self) -> Option<Metadata> {
         let ancestors: Vec<_> = self
             .path
             .ancestors()
             .take_while(|path| path.is_absolute())
             .collect();
         for path in ancestors.into_iter().rev() {
-            let Ok(meta) = path.symlink_metadata() else {
-                return false;
-            };
-            if paths::is_link(&meta) {
-                return false;
+            let meta = path.symlink_metadata().ok()?;
+            if paths::is_link(&meta) && !(path == self.path && paths::is_cloud_file(&meta)) {
+                return None;
             }
             if path == self.path {
-                return match self.kind {
+                let same_kind = match self.kind {
                     FileKind::File => meta.is_file(),
                     FileKind::Directory => meta.is_dir(),
                 };
+                return same_kind.then_some(meta);
             }
             if !meta.is_dir() {
-                return false;
+                return None;
             }
         }
-        false
+        None
     }
 }
 
@@ -135,24 +244,70 @@ pub(crate) fn search(conn: &Connection, query: &FileQuery<'_>) -> Result<Vec<Fil
         return Err(Error::InvalidQuery);
     }
     let extension = extension.map(fold);
+    if (query.recent || query.modified_since.is_some() || query.folder.is_some())
+        && crate::index::identity(conn)?.1 < 3
+    {
+        return Err(Error::NeedsRefresh);
+    }
+    if let Some(folder) = query.folder {
+        let exists: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM entries WHERE path = ? AND is_directory = 1)",
+            [paths::encode(folder)],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Err(Error::FolderOutsideIndex(folder.to_owned()));
+        }
+    }
 
     let text = fold(&paths::path_text(query.text.trim()));
     let limit = query.limit.min(MAX_RESULTS);
     let mut results = Vec::new();
-    if limit == 0 {
+    if limit == 0 || query.paths.is_some_and(|paths| paths.is_empty()) {
         return Ok(results);
     }
 
     // Exact and prefix matches come first, straight from a B-tree. Empty text
     // is also handled here, including queries containing only a filter.
-    let mut prefix = Selection::new(extension.as_deref(), query.kind);
+    let base = Selection::new(extension.as_deref(), query)?;
+    if query.folder.is_some() {
+        let order = match query.folder_sort {
+            FolderSort::Name => "is_directory DESC, name, id",
+            FolderSort::Modified => "is_directory DESC, modified DESC, name, id",
+            FolderSort::Created if crate::index::identity(conn)?.1 >= 4 => {
+                "is_directory DESC, created DESC, name, id"
+            }
+            FolderSort::Created => "is_directory DESC, name, id",
+        };
+        let mut children = base;
+        if !text.is_empty() {
+            if candidate_grams(&text).is_empty() {
+                children.predicate("instr(name, ?) = 1", Value::Text(text));
+            } else {
+                children
+                    .conditions
+                    .push("(instr(name, ?) = 1 OR ansa_path_matches(path, ?))".into());
+                children
+                    .values
+                    .extend([Value::Text(text.clone()), Value::Text(text)]);
+            }
+        }
+        children.collect(conn, "entries", order, limit, &mut results)?;
+        return Ok(results);
+    }
+    let mut prefix = base.clone();
+    let order = if text.is_empty() && query.recent {
+        "modified DESC, id"
+    } else {
+        "name, id"
+    };
     if !text.is_empty() {
         prefix.predicate("name >= ?", Value::Text(text.clone()));
         if let Some(upper) = prefix_end(&text) {
             prefix.predicate("name < ?", Value::Text(upper));
         }
     }
-    prefix.collect(conn, "entries", "name, id", limit, &mut results)?;
+    prefix.collect(conn, "entries", order, limit, &mut results)?;
 
     let remaining = limit - results.len();
     if remaining == 0 {
@@ -162,7 +317,7 @@ pub(crate) fn search(conn: &Connection, query: &FileQuery<'_>) -> Result<Vec<Fil
     if grams.is_empty() {
         return Ok(results);
     }
-    let mut rest = Selection::new(extension.as_deref(), query.kind);
+    let mut rest = base;
     let small_filter = if rest.conditions.is_empty() {
         false
     } else {
@@ -230,13 +385,14 @@ fn prefix_end(prefix: &str) -> Option<String> {
     None
 }
 
+#[derive(Clone)]
 struct Selection {
-    conditions: Vec<&'static str>,
+    conditions: Vec<Cow<'static, str>>,
     values: Vec<Value>,
 }
 
 impl Selection {
-    fn new(extension: Option<&str>, kind: Option<FileKind>) -> Self {
+    fn new(extension: Option<&str>, query: &FileQuery<'_>) -> Result<Self, Error> {
         let mut selection = Self {
             conditions: Vec::new(),
             values: Vec::new(),
@@ -244,17 +400,44 @@ impl Selection {
         if let Some(ext) = extension {
             selection.predicate("extension = ?", Value::Text(ext.to_owned()));
         }
-        if let Some(kind) = kind {
+        if let Some(kind) = query.kind {
             selection.predicate(
                 "is_directory = ?",
                 Value::Integer(i64::from(kind == FileKind::Directory)),
             );
         }
-        selection
+        if let Some(category) = query.category {
+            selection.conditions.push(category.predicate().into());
+        }
+        if let Some(since) = query.modified_since {
+            selection.predicate("modified >= ?", Value::Integer(since));
+        }
+        if let Some(folder) = query.folder {
+            selection.predicate("parent = ?", Value::Blob(paths::encode(folder)));
+        }
+        if query.recent && query.text.trim().is_empty() {
+            selection.conditions.push("is_directory = 0".into());
+            selection.conditions.push("modified IS NOT NULL".into());
+        }
+        if let Some(paths) = query.paths {
+            if paths.len() > MAX_RESULTS {
+                return Err(Error::InvalidQuery);
+            }
+            let arguments = vec!["?"; paths.len()].join(", ");
+            selection
+                .conditions
+                .push(format!("path IN ({arguments})").into());
+            selection.values.extend(
+                paths
+                    .iter()
+                    .map(|path| Value::Blob(crate::paths::encode(path))),
+            );
+        }
+        Ok(selection)
     }
 
     fn predicate(&mut self, sql: &'static str, value: Value) {
-        self.conditions.push(sql);
+        self.conditions.push(sql.into());
         self.values.push(value);
     }
 
