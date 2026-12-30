@@ -28,6 +28,7 @@ pub const SETUP_COMMAND_ID: &str = "ansa:setup";
 pub const CAMERA_COMMAND_ID: &str = "camera:open";
 
 pub const DISK_USAGE_COMMAND_ID: &str = "disk-usage:open";
+pub const FILES_COMMAND_ID: &str = "files:open";
 
 /// Creates a disposable data directory for smoke and fixture runs.
 ///
@@ -128,6 +129,24 @@ fn disk_usage_command() -> Command {
     ])
 }
 
+fn files_command() -> Command {
+    Command::new(
+        CommandId::new(FILES_COMMAND_ID).expect("static command ID"),
+        "Search Files",
+        CommandKind::Feature {
+            namespace: "files".into(),
+        },
+    )
+    .with_subtitle("Search indexed files, folders, and pins")
+    .with_keywords([
+        "browse files",
+        "file browser",
+        "recent files",
+        "file search",
+        "pinned files",
+    ])
+}
+
 /// Built-in commands shown before or instead of a composed catalog.
 pub fn builtin_commands() -> Vec<Command> {
     vec![
@@ -146,6 +165,7 @@ pub fn builtin_commands() -> Vec<Command> {
         .with_alias("settings"),
         camera_command(),
         disk_usage_command(),
+        files_command(),
         builtin(
             "ansa:about",
             "About ansa",
@@ -388,12 +408,12 @@ pub fn compose_catalog(driver: &DailyDriver, apps: &[AppEntry]) -> Result<Catalo
     let commands: Vec<Command> = builtin_commands()
         .into_iter()
         .chain(app_commands(apps))
-        .chain(
-            composition
-                .commands
-                .into_iter()
-                .filter(|command| matches!(command.kind, CommandKind::Quicklink { .. })),
-        )
+        .chain(composition.commands.into_iter().filter(|command| {
+            matches!(
+                command.kind,
+                CommandKind::Quicklink { .. } | CommandKind::FileQuicklink { .. }
+            )
+        }))
         .collect();
     #[cfg(windows)]
     let commands = with_setup_command(composition.commands);
@@ -404,9 +424,20 @@ pub fn compose_catalog(driver: &DailyDriver, apps: &[AppEntry]) -> Result<Catalo
     {
         commands.push(disk_usage_command());
     }
+    if !commands
+        .iter()
+        .any(|command| command.id.as_str() == FILES_COMMAND_ID)
+    {
+        commands.push(files_command());
+    }
     let quicklinks = commands
         .iter()
-        .filter(|command| matches!(command.kind, CommandKind::Quicklink { .. }))
+        .filter(|command| {
+            matches!(
+                command.kind,
+                CommandKind::Quicklink { .. } | CommandKind::FileQuicklink { .. }
+            )
+        })
         .count();
     Ok(CatalogLoad {
         commands,

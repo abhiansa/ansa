@@ -131,7 +131,7 @@ fn required_argument_template_is_never_launchable() {
 }
 
 #[test]
-fn local_path_quicklinks_are_not_emitted_as_http_quicklinks() {
+fn local_path_quicklinks_use_a_separate_launch_kind() {
     let mut library = Library::new();
     let file_manager = Quicklink::new(
         QuicklinkId::from_slug("notes").expect("id"),
@@ -157,28 +157,21 @@ fn local_path_quicklinks_are_not_emitted_as_http_quicklinks() {
             .all(|command| !matches!(command.kind, CommandKind::Quicklink { .. })),
         "local paths must not be emitted on the HTTP quicklink path"
     );
-    let file_manager_skip = composition
-        .skipped_quicklinks
-        .iter()
-        .find(|skipped| skipped.id.as_str() == file_manager.id().as_str())
-        .expect("FileManager quicklink is reported");
-    assert_eq!(
-        file_manager_skip.reason,
-        QuicklinkSkipReason::UnsupportedOpener {
-            opener: "File Manager"
-        }
-    );
-    let default_app_skip = composition
-        .skipped_quicklinks
-        .iter()
-        .find(|skipped| skipped.id.as_str() == default_app.id().as_str())
-        .expect("local DefaultApp quicklink is reported");
-    assert_eq!(
-        default_app_skip.reason,
-        QuicklinkSkipReason::NotWebTarget {
-            target_kind: "local_path"
-        }
-    );
+    assert!(composition.skipped_quicklinks.is_empty());
+    for (link, reveal) in [(file_manager, true), (default_app, false)] {
+        let command = composition
+            .commands
+            .iter()
+            .find(|command| command.id.as_str() == link.id().as_str())
+            .expect("local quicklink in the catalog");
+        assert_eq!(
+            command.kind,
+            CommandKind::FileQuicklink {
+                path: "C:\\temp\\notes.txt".into(),
+                reveal,
+            }
+        );
+    }
 }
 
 #[test]

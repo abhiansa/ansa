@@ -21,6 +21,7 @@ mod extension_logos;
 mod extensions;
 mod extensions_remote;
 mod features;
+mod file_browser;
 mod file_search;
 mod home;
 mod hotkeys;

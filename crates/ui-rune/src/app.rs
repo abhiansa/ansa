@@ -639,7 +639,7 @@ impl Launcher {
     }
 
     pub(crate) fn launcher_height(&self) -> f32 {
-        if self.deeplink_confirm.is_some() {
+        if self.deeplink_confirm.is_some() || self.files.browser.quick_look {
             return home::EXPANDED_HEIGHT;
         }
         let ai_mode = self.ai.quick.launcher_mode;
@@ -997,6 +997,8 @@ impl Launcher {
             self.reset_launcher_ai_chat();
         }
         self.deeplink_confirm = None;
+        self.files.browser.confirm_trash = None;
+        self.files.browser.quick_look = false;
         self.pending_deeplinks.clear();
         self.visible = false;
         self.handle.hide();
@@ -1798,6 +1800,7 @@ impl Launcher {
 
     pub(crate) fn poll(&mut self, _now: f64, tx: &mut Tx) -> bool {
         self.poll_root_lookup();
+        self.start_file_search_after_init();
         let mut changed = false;
         let (ai_changed, ai_active) = crate::ai::poll_ai(self, tx);
         changed |= ai_changed;
@@ -1808,6 +1811,7 @@ impl Launcher {
         }
         changed |= self.poll_camera();
         changed |= self.poll_disk_usage(tx);
+        self.refresh_file_preview();
         if self.last_power_check.elapsed() >= Duration::from_secs(1) {
             self.last_power_check = Instant::now();
             let fallback = glass_fallback_active();

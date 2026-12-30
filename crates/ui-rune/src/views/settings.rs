@@ -1085,7 +1085,9 @@ fn extension_command_detail(s: &Launcher, command: &Command, t: &Theme, scale: f
             t,
             move |s, _tx| s.set_extension_enabled(&id, !enabled),
         ));
-    } else if let CommandKind::Quicklink { url } = &command.kind {
+    } else if let CommandKind::Quicklink { url } | CommandKind::FileQuicklink { path: url, .. } =
+        &command.kind
+    {
         content = content
             .child(el().h(22.0))
             .child(

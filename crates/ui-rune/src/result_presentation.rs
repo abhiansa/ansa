@@ -49,6 +49,13 @@ pub(crate) fn command(command: &Command) -> Presentation {
             primary: Some("Open Disk Usage Analyzer"),
         };
     }
+    if command.id.as_str() == crate::daily::FILES_COMMAND_ID {
+        return Presentation {
+            glyph: Icon::Folder,
+            category: "Command",
+            primary: Some("Search Files"),
+        };
+    }
     if command.id.namespace() == ansa_extensions::EXTENSION_NAMESPACE {
         let manager = command.id.local() == "manage";
         return Presentation {
@@ -105,6 +112,15 @@ pub(crate) fn command(command: &Command) -> Presentation {
     let (glyph, category, primary) = match &command.kind {
         CommandKind::Application { .. } => (Icon::App, "Application", Some("Open Application")),
         CommandKind::Quicklink { .. } => (Icon::Link, "Quicklink", Some("Open Link")),
+        CommandKind::FileQuicklink { reveal, .. } => (
+            Icon::Link,
+            "Quicklink",
+            Some(if *reveal {
+                "Reveal in File Manager"
+            } else {
+                "Open"
+            }),
+        ),
         CommandKind::Builtin(BuiltinCommand::Settings) => {
             (Icon::Settings, "Command", Some("Open Settings"))
         }
@@ -187,6 +203,7 @@ pub(crate) fn copy_action(command: &Command) -> Option<&'static str> {
         _ => Some(match &command.kind {
             CommandKind::Application { .. } => "Copy Path",
             CommandKind::Quicklink { .. } => "Copy Link",
+            CommandKind::FileQuicklink { .. } => "Copy Path",
             _ => "Copy Name",
         }),
     }
