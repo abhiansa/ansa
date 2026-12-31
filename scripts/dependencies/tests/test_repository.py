@@ -121,7 +121,7 @@ class RepositoryContractTests(unittest.TestCase):
 
     def test_ci_is_blocking_for_all_hosts(self) -> None:
         ci = self.read(".github/workflows/ci.yml")
-        for os_name in ("windows-latest", "macos-latest", "ubuntu-latest"):
+        for os_name in ("windows-latest", "offstage-macos-gui", "ubuntu-latest"):
             self.assertIn(os_name, ci)
         for command in (
             "cargo fmt --all -- --check",

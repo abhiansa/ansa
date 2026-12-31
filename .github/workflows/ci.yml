@@ -138,12 +138,16 @@ jobs:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    env:
+      SMOKE_PYTHON: ${{ matrix.os == 'offstage-macos-gui' && 'python3' || 'python' }}
     strategy:
       fail-fast: false
       matrix:
         os:
           - windows-latest
-          - macos-latest
+          # Offstage OSS CI runner: the native startup smoke launches a real
+          # Rune window, so the macOS job needs a desktop session.
+          - offstage-macos-gui
           - ubuntu-latest
     steps:
       - name: Check out
@@ -152,6 +156,8 @@ jobs:
           persist-credentials: false
 
       - name: Install Python for native smoke tooling
+        # Offstage provides python3. The macOS setup-python installer needs sudo.
+        if: matrix.os != 'offstage-macos-gui'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -222,7 +228,7 @@ jobs:
         run: cargo build -p ansa-desktop --locked --offline
 
       - name: Test native smoke helper
-        run: python -m unittest discover -s scripts/build/tests -v
+        run: ${{ env.SMOKE_PYTHON }} -m unittest discover -s scripts/build/tests -v
 
       - name: Native startup smoke (Linux, Xvfb and software Vulkan)
         if: runner.os == 'Linux'
@@ -240,13 +246,13 @@ jobs:
             export VK_DRIVER_FILES="$ICD"
           fi
           xvfb-run -a --server-args="-screen 0 1280x800x24" \
-            python scripts/build/native_smoke.py --timeout 120
+            "$SMOKE_PYTHON" scripts/build/native_smoke.py --timeout 120
 
       - name: Native startup smoke (Windows/macOS)
         if: runner.os != 'Linux'
         env:
           RUST_BACKTRACE: "1"
-        run: python scripts/build/native_smoke.py --timeout 120
+        run: ${{ env.SMOKE_PYTHON }} scripts/build/native_smoke.py --timeout 120
 
       - name: Native macOS isolated pasteboard fixtures
         if: runner.os == 'macOS'
