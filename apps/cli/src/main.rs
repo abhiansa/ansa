@@ -611,6 +611,8 @@ fn run_storage(args: &[String]) -> Result<bool, String> {
 fn setting_label(value: &SettingValue) -> String {
     match value {
         SettingValue::Hotkey(text) => text.clone(),
+        SettingValue::Text(text) => text.clone(),
+        SettingValue::Days(days) => format!("{days} days"),
         SettingValue::AliasPrefix(text) => text.clone(),
         SettingValue::Theme(theme) => format!("{theme:?}").to_lowercase(),
         SettingValue::LaunchMode(mode) => format!("{mode:?}").to_lowercase(),

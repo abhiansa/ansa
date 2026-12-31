@@ -56,6 +56,7 @@ mod focus;
 mod foreground;
 #[cfg(windows)]
 mod hotkey;
+mod hotkey_release;
 #[cfg(windows)]
 mod icons;
 #[cfg(windows)]
@@ -114,6 +115,8 @@ pub use foreground::foreground_application;
 pub use grab::{GrabEvent, KeyGrab};
 #[cfg(windows)]
 pub use hotkey::{HotkeyError, HotkeyManager, HotkeyRegistration};
+#[cfg(windows)]
+pub use hotkey_release::ShortcutReleaseWatcher;
 #[cfg(windows)]
 pub use icons::{
     extract_icon_to_ico, validate_ico, MAX_ICON_DIMENSION, MAX_ICON_INDEX, MAX_ICO_BYTES,

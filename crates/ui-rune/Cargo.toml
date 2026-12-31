@@ -25,6 +25,7 @@ ansa-platform-api = { path = "../platform-api" }
 ansa-ai = { path = "../ai" }
 ansa-alpha = { path = "../alpha" }
 ansa-camera = { path = "../camera" }
+ansa-dictation = { path = "../dictation" }
 ansa-clipboard = { path = "../clipboard" }
 ansa-emoji = { path = "../emoji" }
 ansa-file-search = { path = "../file-search" }
