@@ -817,13 +817,9 @@ impl Launcher {
                     .push(format!("{}: invalid shortcut {shortcut:?}", action.name));
                 continue;
             };
-            let reserved = [
-                crate::hotkeys::ShortcutKind::Summon,
-                crate::hotkeys::ShortcutKind::ClipboardHistory,
-                crate::hotkeys::ShortcutKind::ClipboardSequential,
-            ]
-            .into_iter()
-            .find(|kind| self.hotkeys.binding(*kind) == Some(binding));
+            let reserved = crate::hotkeys::ShortcutKind::ALL
+                .into_iter()
+                .find(|kind| self.hotkeys.binding(*kind) == Some(binding));
             if let Some(kind) = reserved {
                 self.ai.qa_shortcut_errors.push(format!(
                     "{}: {shortcut} is already assigned to {}",

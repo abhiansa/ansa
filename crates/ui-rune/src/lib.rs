@@ -15,6 +15,8 @@ mod calculator;
 mod confetti;
 mod daily;
 mod demo;
+mod dictation;
+mod dictation_model;
 mod disk_usage;
 mod emoji;
 mod extension_logos;

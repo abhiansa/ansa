@@ -56,6 +56,20 @@ pub(crate) fn command(command: &Command) -> Presentation {
             primary: Some("Search Files"),
         };
     }
+    if command.id.as_str() == crate::daily::DICTATION_COMMAND_ID {
+        return Presentation {
+            glyph: Icon::Microphone,
+            category: "Command",
+            primary: Some("Start Dictation"),
+        };
+    }
+    if command.id.as_str() == crate::daily::DICTATION_SETTINGS_COMMAND_ID {
+        return Presentation {
+            glyph: Icon::Microphone,
+            category: "Command",
+            primary: Some("Open Dictation Settings"),
+        };
+    }
     if command.id.namespace() == ansa_extensions::EXTENSION_NAMESPACE {
         let manager = command.id.local() == "manage";
         return Presentation {

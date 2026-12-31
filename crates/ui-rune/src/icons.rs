@@ -117,4 +117,6 @@ glyphs! {
     Folder => ("folder", FOLDER, FOLDER_FILL),
     Film => ("film", FILM, FILM_FILL),
     Music => ("music", MUSIC, MUSIC_FILL),
+    Microphone => ("microphone", MICROPHONE, MICROPHONE_FILL),
+    Lock => ("lock", LOCK, LOCK_FILL),
 }

@@ -29,6 +29,8 @@ pub const CAMERA_COMMAND_ID: &str = "camera:open";
 
 pub const DISK_USAGE_COMMAND_ID: &str = "disk-usage:open";
 pub const FILES_COMMAND_ID: &str = "files:open";
+pub const DICTATION_COMMAND_ID: &str = "dictation:start";
+pub const DICTATION_SETTINGS_COMMAND_ID: &str = "dictation:settings";
 
 /// Creates a disposable data directory for smoke and fixture runs.
 ///
@@ -111,6 +113,47 @@ fn with_camera_command(mut commands: Vec<Command>) -> Vec<Command> {
     commands
 }
 
+/// Explicit opt-in dictation start command. It is intentionally not a
+/// linkable/deeplink target, so external links can never start recording.
+pub(crate) fn dictation_command() -> Command {
+    Command::new(
+        CommandId::new(DICTATION_COMMAND_ID).expect("static command ID"),
+        "Start Dictation",
+        CommandKind::Feature {
+            namespace: "dictation".to_owned(),
+        },
+    )
+    .with_subtitle("Record and transcribe locally with a downloaded speech model")
+    .with_keywords([
+        "dictation",
+        "dictate",
+        "voice",
+        "microphone",
+        "speech",
+        "hex",
+    ])
+}
+
+pub(crate) fn dictation_settings_command() -> Command {
+    Command::new(
+        CommandId::new(DICTATION_SETTINGS_COMMAND_ID).expect("static command ID"),
+        "Dictation Settings",
+        CommandKind::Feature {
+            namespace: "dictation".to_owned(),
+        },
+    )
+    .with_subtitle("Microphone, shortcuts, language and transcript history")
+    .with_keywords([
+        "dictation",
+        "dictate",
+        "voice",
+        "microphone",
+        "speech",
+        "hex",
+        "settings",
+    ])
+}
+
 fn disk_usage_command() -> Command {
     Command::new(
         CommandId::new(DISK_USAGE_COMMAND_ID).expect("static command ID"),
@@ -164,6 +207,8 @@ pub fn builtin_commands() -> Vec<Command> {
         )
         .with_alias("settings"),
         camera_command(),
+        dictation_command(),
+        dictation_settings_command(),
         disk_usage_command(),
         files_command(),
         builtin(
@@ -322,6 +367,8 @@ pub fn read_persisted_settings(driver: &DailyDriver) -> PersistedSettings {
 fn describe_setting_value(value: &SettingValue) -> String {
     match value {
         SettingValue::Hotkey(value) => value.clone(),
+        SettingValue::Text(value) => value.clone(),
+        SettingValue::Days(days) => format!("{days} days"),
         SettingValue::AliasPrefix(value) => value.clone(),
         SettingValue::Theme(StoredTheme::System) => "system".to_owned(),
         SettingValue::Theme(StoredTheme::Light) => "light".to_owned(),
@@ -429,6 +476,18 @@ pub fn compose_catalog(driver: &DailyDriver, apps: &[AppEntry]) -> Result<Catalo
         .any(|command| command.id.as_str() == FILES_COMMAND_ID)
     {
         commands.push(files_command());
+    }
+    if !commands
+        .iter()
+        .any(|command| command.id.as_str() == DICTATION_COMMAND_ID)
+    {
+        commands.push(dictation_command());
+    }
+    if !commands
+        .iter()
+        .any(|command| command.id.as_str() == DICTATION_SETTINGS_COMMAND_ID)
+    {
+        commands.push(dictation_settings_command());
     }
     let quicklinks = commands
         .iter()

@@ -121,12 +121,13 @@ pub(crate) const fn tone_for(glyph: Icon) -> Tone {
         Terminal => Tone::Emerald,
         Plus => Tone::Lime,
         Edit | Music => Tone::Yellow,
-        Trash | Stop | Close | Aperture | Camera | SwitchCamera => Tone::Red,
+        Trash | Stop | Close | Aperture | Camera | SwitchCamera | Microphone => Tone::Red,
         ClipboardList | WindowLayout => Tone::Blue,
         ClipboardFile => Tone::Indigo,
         Documents | Theme | Film => Tone::Violet,
         Code | Mirror => Tone::Teal,
         Sparkles => Tone::Fuchsia,
+        Lock => Tone::Slate,
         Confetti => Tone::Pink,
     }
 }

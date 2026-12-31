@@ -3944,6 +3944,19 @@ impl Launcher {
                     self.record_use(&command.id);
                     return;
                 }
+                if command.id.as_str() == crate::daily::DICTATION_COMMAND_ID {
+                    self.dictation_start_manual(tx);
+                    self.record_use(&command.id);
+                    return;
+                }
+                if command.id.as_str() == crate::daily::DICTATION_SETTINGS_COMMAND_ID {
+                    self.settings.section = crate::settings::DICTATION_SECTION_INDEX;
+                    self.settings.extension = None;
+                    self.settings.selected_command = None;
+                    self.show_settings(tx);
+                    self.dictation_refresh_backend();
+                    return;
+                }
                 if command.id.as_str() == ansa_alpha::CLIPBOARD_MANAGE_COMMAND_ID {
                     self.enter_feature(FeatureKind::Clipboard, "", tx);
                 } else if command.id.as_str() == ansa_alpha::SNIPPET_MANAGE_COMMAND_ID {
