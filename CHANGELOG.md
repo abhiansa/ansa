@@ -16,6 +16,7 @@ under Unreleased; landed changes are grouped by date.
 
 ### Added
 
+- **Offline dictation (Windows, macOS, Linux; off by default).** TinyASR is the recommended 34 MB download for English, Spanish, Italian and Portuguese. Seven Whisper and Parakeet models remain available. Settings → Models offers resumable, verified downloads; Settings → Dictation lets you pick a model and language, choose Copy or Paste, and configure the microphone and shortcuts. The themed dictation bar shows recording, transcription and delivery status. Audio stays in memory, and optional transcript history is sealed in the local vault. See [docs/dictation.md](docs/dictation.md).
 - **File Search (off by default).** Choose folders or entire drives in Settings → Features → File Search. The launcher shows indexed files and folders below app, command, and extension matches. File actions can open, reveal, or copy the selected path. Configure exclusions, ignore globs, and hidden-file handling, view scan stats, or use the index from `ansa files`.
 - **macOS app bundle metadata.** `scripts/macos/bundle.sh` builds `ansa.app` with an `Info.plist` that declares the `ansa:` URL scheme (for command deeplinks) and the camera usage description. Desktop builds also embed the plist in the executable for bare `cargo run` launches.
 - **Extension logos in search.** Color Picker, Spotify, GitHub and Homebrew have dedicated logos with a small extension badge. GitHub's logo adapts to light and dark themes.

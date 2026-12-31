@@ -31,6 +31,7 @@ __pycache__/
 !/docs/build/
 !/docs/reference/
 !/docs/extensions.md
+!/docs/dictation.md
 !/docs/platform-acceptance-evidence.json
 
 # Launch runbook and the tag-driven release workflow need the local installer
