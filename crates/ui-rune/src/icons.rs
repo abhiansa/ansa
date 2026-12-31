@@ -14,6 +14,13 @@ macro_rules! glyphs {
         pub(crate) enum Icon { $($name),+ }
 
         impl Icon {
+            /// Number of roles, used to index per-glyph caches.
+            pub(crate) const COUNT: usize = [$(stringify!($name)),+].len();
+
+            pub(crate) const fn index(self) -> usize {
+                self as usize
+            }
+
             pub(crate) const fn rune(self) -> &'static RuneIcon {
                 match self { $(Self::$name => &$stroke),+ }
             }
