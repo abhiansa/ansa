@@ -276,6 +276,7 @@ struct Delivery {
     /// belongs to the previous registration.
     not_before: Arc<AtomicU64>,
     callback: Callback,
+    release: Option<Callback>,
 }
 
 /// Converts Carbon `EventTime` seconds to monotonic nanoseconds since boot.
@@ -295,7 +296,7 @@ fn event_time_nanos(seconds: f64) -> u64 {
 }
 
 impl Delivery {
-    fn new(callback: Callback) -> Result<Self, HotkeyError> {
+    fn new(callback: Callback, release: Option<Callback>) -> Result<Self, HotkeyError> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
@@ -305,6 +306,7 @@ impl Delivery {
             enabled: Arc::new(AtomicBool::new(false)),
             not_before: Arc::new(AtomicU64::new(0)),
             callback,
+            release,
         })
     }
 
@@ -319,7 +321,13 @@ impl Delivery {
     /// Timestamp-free path for Windows/Linux/tests.
     #[cfg_attr(target_os = "macos", allow(dead_code))]
     fn call(&self) {
-        self.dispatch(None);
+        self.dispatch(None, false);
+    }
+
+    /// Timestamp-free release path for Windows/Linux/tests.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    fn call_release(&self) {
+        self.dispatch(None, true);
     }
 
     /// macOS path (and host tests). `press_time` is the native event time
@@ -327,28 +335,42 @@ impl Delivery {
     /// time.
     #[cfg(any(target_os = "macos", test))]
     fn call_at(&self, press_time: u64) {
-        self.dispatch(Some(press_time));
+        self.dispatch(Some(press_time), false);
     }
 
-    fn dispatch(&self, press_time: Option<u64>) {
-        if let Ok(callback) = self.callback.try_lock() {
-            if self.enabled.load(Ordering::Acquire) {
-                // Only consult the fence for an enabled registration. A
-                // disabled registration must not deliver at all.
-                if let Some(press_time) = press_time {
-                    // Conservatively reject equality: the commit fence and a
-                    // queued pre-commit press can quantize to the same
-                    // `EventTime`, and a missed summon is safer than a late
-                    // one. This clock does not wrap.
-                    if press_time <= self.not_before.load(Ordering::Acquire) {
-                        return;
-                    }
-                }
-                // A user callback must not unwind through an OS handler or
-                // kill the dedicated message worker.
-                let _ =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(self.id)));
+    /// macOS release path (and host tests).
+    #[cfg(any(target_os = "macos", test))]
+    #[allow(dead_code)]
+    fn call_release_at(&self, press_time: u64) {
+        self.dispatch(Some(press_time), true);
+    }
+
+    fn dispatch(&self, press_time: Option<u64>, released: bool) {
+        if !self.enabled.load(Ordering::Acquire) {
+            return;
+        }
+        // Only consult the fence for an enabled registration. A disabled
+        // registration must not deliver at all.
+        if let Some(press_time) = press_time {
+            if press_time <= self.not_before.load(Ordering::Acquire) {
+                // Conservatively reject equality: the commit fence and a queued
+                // pre-commit press can quantize to the same `EventTime`, and a
+                // missed summon is safer than a late one. This clock does not wrap.
+                return;
             }
+        }
+        let callback = if released {
+            self.release.as_ref()
+        } else {
+            Some(&self.callback)
+        };
+        let Some(callback) = callback else {
+            return;
+        };
+        if let Ok(callback) = callback.try_lock() {
+            // A user callback must not unwind through an OS handler or kill
+            // the dedicated message worker.
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(self.id)));
         }
     }
 }
@@ -369,14 +391,16 @@ struct Lifecycle<N> {
     desired: HotkeyBinding,
     active: Option<Active<N>>,
     callback: Callback,
+    release: Option<Callback>,
 }
 
 impl<N> Lifecycle<N> {
-    fn start(binding: HotkeyBinding, callback: Callback) -> Self {
+    fn start(binding: HotkeyBinding, callback: Callback, release: Option<Callback>) -> Self {
         Self {
             desired: binding,
             active: None,
             callback,
+            release,
         }
     }
 
@@ -415,7 +439,7 @@ impl<N> Lifecycle<N> {
         if self.desired == binding && self.active.is_some() {
             return save(binding);
         }
-        let delivery = Delivery::new(self.callback.clone())?;
+        let delivery = Delivery::new(self.callback.clone(), self.release.clone())?;
         let native = register(binding, delivery.clone())?;
         let pending = Active { native, delivery };
         // No conflict/save error releases a previously active registration.
@@ -453,7 +477,13 @@ type Native = macos::Registration;
 #[cfg(target_os = "linux")]
 type Native = x11::Registration;
 #[cfg(windows)]
-type Native = ansa_platform_windows::HotkeyManager;
+type Native = WindowsHotkey;
+
+#[cfg(windows)]
+struct WindowsHotkey {
+    _manager: ansa_platform_windows::HotkeyManager,
+    _release: Option<ansa_platform_windows::ShortcutReleaseWatcher>,
+}
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 type Native = ();
 
@@ -496,10 +526,36 @@ impl HotkeyRegistration {
         binding: HotkeyBinding,
         callback: impl Fn(HotkeyEvent) + Send + 'static,
     ) -> Self {
+        Self::suspended_with_release(binding, callback, None::<fn(HotkeyEvent)>)
+    }
+
+    /// Like [`Self::suspended`], also delivering the chord release to
+    /// `release` on every supported desktop. Used by hold-to-talk dictation.
+    pub fn suspended_with_release(
+        binding: HotkeyBinding,
+        callback: impl Fn(HotkeyEvent) + Send + 'static,
+        release: Option<impl Fn(HotkeyEvent) + Send + 'static>,
+    ) -> Self {
+        let release = release.map(|callback| {
+            Arc::new(Mutex::new(
+                Box::new(callback) as Box<dyn Fn(HotkeyEvent) + Send>
+            ))
+        });
         Self {
             backend: HostBackend::current(),
-            lifecycle: Lifecycle::start(binding, Arc::new(Mutex::new(Box::new(callback)))),
+            lifecycle: Lifecycle::start(binding, Arc::new(Mutex::new(Box::new(callback))), release),
         }
+    }
+
+    /// Registers a binding and an optional release callback.
+    pub fn register_binding_with_release(
+        binding: HotkeyBinding,
+        callback: impl Fn(HotkeyEvent) + Send + 'static,
+        release: Option<impl Fn(HotkeyEvent) + Send + 'static>,
+    ) -> Result<Self, HotkeyError> {
+        let mut registration = Self::suspended_with_release(binding, callback, release);
+        registration.resume()?;
+        Ok(registration)
     }
 
     /// Validates stored settings. Invalid keys fall back to the default with a
@@ -508,6 +564,15 @@ impl HotkeyRegistration {
     pub fn register_saved(
         saved: Option<&str>,
         callback: impl Fn(HotkeyEvent) + Send + 'static,
+    ) -> Result<(Self, Option<HotkeyError>), HotkeyError> {
+        Self::register_saved_with_release(saved, callback, None::<fn(HotkeyEvent)>)
+    }
+
+    /// Like [`Self::register_saved`], with an optional release callback.
+    pub fn register_saved_with_release(
+        saved: Option<&str>,
+        callback: impl Fn(HotkeyEvent) + Send + 'static,
+        release: Option<impl Fn(HotkeyEvent) + Send + 'static>,
     ) -> Result<(Self, Option<HotkeyError>), HotkeyError> {
         let mut warning = None;
         let binding = match saved.map(HotkeyBinding::parse) {
@@ -519,7 +584,13 @@ impl HotkeyRegistration {
             None => HotkeyBinding::DEFAULT,
         };
         let backend = HostBackend::current();
-        let mut lifecycle = Lifecycle::start(binding, Arc::new(Mutex::new(Box::new(callback))));
+        let release = release.map(|callback| {
+            Arc::new(Mutex::new(
+                Box::new(callback) as Box<dyn Fn(HotkeyEvent) + Send>
+            ))
+        });
+        let mut lifecycle =
+            Lifecycle::start(binding, Arc::new(Mutex::new(Box::new(callback))), release);
         let install = |binding, delivery| native_register(backend, binding, delivery);
         match lifecycle.replace(binding, install, |_| Ok(())) {
             Ok(()) => {}
@@ -559,7 +630,7 @@ impl HotkeyRegistration {
         {
             return Ok(());
         }
-        let delivery = Delivery::new(self.lifecycle.callback.clone())?;
+        let delivery = Delivery::new(self.lifecycle.callback.clone(), None)?;
         let native = native_register(self.backend, binding, delivery)?;
         drop(native);
         Ok(())
@@ -687,9 +758,13 @@ fn native_register(
     return x11::Registration::register(binding, delivery);
     #[cfg(windows)]
     {
-        use ansa_platform_windows::{HotkeyError as WindowsError, HotkeyManager, ShortcutChord};
+        use ansa_platform_windows::{
+            HotkeyError as WindowsError, HotkeyManager, ShortcutChord, ShortcutReleaseWatcher,
+        };
         let chord = ShortcutChord::parse(&binding.canonical())
             .map_err(|_| HotkeyError::InvalidBinding("Windows rejected the shortcut format"))?;
+        let wants_release = delivery.release.is_some();
+        let release_delivery = delivery.clone();
         let mut registration = HotkeyManager::new(move || delivery.call());
         registration.register(chord).map_err(|error| match error {
             WindowsError::Conflict { .. } => HotkeyError::Conflict(binding),
@@ -698,7 +773,12 @@ fn native_register(
             }
             _ => HotkeyError::Unavailable(error.to_string()),
         })?;
-        Ok(registration)
+        let release = wants_release
+            .then(|| ShortcutReleaseWatcher::spawn(chord, move || release_delivery.call_release()));
+        Ok(WindowsHotkey {
+            _manager: registration,
+            _release: release,
+        })
     }
     #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
@@ -831,7 +911,7 @@ mod tests {
         let default = HotkeyBinding::DEFAULT;
         let alt = HotkeyBinding::parse("Alt+K").unwrap();
         let (callback, delivered) = recording_callback();
-        let mut lifecycle = Lifecycle::start(default, callback);
+        let mut lifecycle = Lifecycle::start(default, callback, None);
         lifecycle
             .replace_at(default, |_, _| Ok(()), |_| Ok(()), 100)
             .unwrap();
@@ -881,7 +961,7 @@ mod tests {
         let default = HotkeyBinding::DEFAULT;
         let alt = HotkeyBinding::parse("Alt+K").unwrap();
         let (callback, delivered) = recording_callback();
-        let mut lifecycle = Lifecycle::start(default, callback);
+        let mut lifecycle = Lifecycle::start(default, callback, None);
         lifecycle
             .replace_at(default, |_, _| Ok(()), |_| Ok(()), 10)
             .unwrap();
@@ -918,7 +998,7 @@ mod tests {
     #[test]
     fn delivery_fence_rejects_equal_or_older_and_accepts_newer() {
         let (callback, delivered) = recording_callback();
-        let delivery = Delivery::new(callback).unwrap();
+        let delivery = Delivery::new(callback, None).unwrap();
         delivery.call_at(50);
         assert!(delivered.lock().unwrap().is_empty(), "disabled delivery");
 
@@ -970,7 +1050,7 @@ mod tests {
             })
         };
 
-        let mut lifecycle = Lifecycle::start(default, callback);
+        let mut lifecycle = Lifecycle::start(default, callback, None);
         for _ in 0..1_000 {
             lifecycle.replace(default, register, |_| Ok(())).unwrap();
             let previous = last_attempt.borrow().as_ref().unwrap().clone();

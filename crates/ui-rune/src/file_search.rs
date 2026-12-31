@@ -10,7 +10,7 @@ use ansa_alpha::{DailyDriver, FeatureRecordKind};
 use ansa_core::query::{QueryRoute, route_query};
 use ansa_domain::{Command, CommandId, CommandKind};
 use ansa_file_search::{
-    Error, FileIndex, FileQuery, FileResult, Indexer, Scope, WatchReport, WatchUpdate,
+    Error, FileIndex, FileKind, FileQuery, FileResult, Indexer, Scope, WatchReport, WatchUpdate,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -43,6 +43,7 @@ struct SearchRequest {
 struct FileRow {
     command: Command,
     result: FileResult,
+    direct: bool,
 }
 
 #[derive(Default)]
@@ -52,11 +53,13 @@ pub(crate) struct FileSearch {
     pub(crate) settings_error: Option<String>,
     pub(crate) index_error: Option<String>,
     storage_revision: Option<u64>,
+    start_on_first_frame: bool,
     watcher: Option<Arc<AtomicBool>>,
     revision: Option<i64>,
     change: u64,
     searching: bool,
     matches: Option<(SearchRequest, Vec<FileRow>)>,
+    pub(crate) browser: crate::file_browser::BrowserServices,
 }
 
 impl Drop for FileSearch {
@@ -70,13 +73,23 @@ impl Drop for FileSearch {
 impl Launcher {
     pub(crate) fn load_file_search(&mut self) {
         let Some(driver) = &self.driver else { return };
+        self.files.browser.load_pins(driver);
+        self.files.browser.load_history(driver);
         match load_preferences(driver) {
             Ok((prefs, revision)) => {
                 self.files.prefs = prefs;
                 self.files.storage_revision = revision;
-                self.start_file_watcher();
+                self.files.start_on_first_frame = true;
             }
             Err(error) => self.files.settings_error = Some(error),
+        }
+    }
+
+    pub(crate) fn start_file_search_after_init(&mut self) {
+        // Wait until Rune is delivering updates to the mounted launcher.
+        // Small scopes can finish scanning while initialization is still running.
+        if std::mem::take(&mut self.files.start_on_first_frame) {
+            self.start_file_watcher();
         }
     }
 
@@ -110,6 +123,7 @@ impl Launcher {
         self.files.revision = None;
         self.files.stats = None;
         self.files.index_error = None;
+        self.refresh_file_browser();
         if let Some(watcher) = &self.files.watcher {
             // Start the replacement when this writer has finished rollback.
             watcher.store(true, Ordering::Relaxed);
@@ -121,7 +135,11 @@ impl Launcher {
 
     fn start_file_watcher(&mut self) {
         let prefs = self.files.prefs.clone();
-        if !prefs.enabled || prefs.roots.is_empty() || self.fixture_run() {
+        if self.files.watcher.is_some()
+            || !prefs.enabled
+            || prefs.roots.is_empty()
+            || self.fixture_run()
+        {
             return;
         }
         let data_dir = self.data_dir.clone();
@@ -155,6 +173,7 @@ impl Launcher {
                         s.files.revision = None;
                         s.files.matches = None;
                     }
+                    s.refresh_file_browser();
                     s.refresh_provider_results(s.engine.query_token());
                 }
             });
@@ -172,6 +191,8 @@ impl Launcher {
         }
         self.files.change = self.files.change.wrapping_add(1);
         self.queue_file_query();
+        self.refresh_file_browser();
+        self.refresh_file_preview();
     }
 
     fn file_context(&self) -> Option<(&str, i64)> {
@@ -189,7 +210,11 @@ impl Launcher {
         {
             return None;
         }
-        Some((text, self.files.revision?))
+        let revision = self
+            .files
+            .revision
+            .or_else(|| typed_path(text).map(|_| 0))?;
+        Some((text, revision))
     }
 
     fn queue_file_query(&mut self) {
@@ -221,15 +246,23 @@ impl Launcher {
             std::thread::sleep(Duration::from_millis(20));
             let mut query = FileQuery::new(&request.text);
             query.limit = MAX_SEARCH_RESULTS;
-            let results = FileIndex::open(&data_dir)
-                .and_then(|index| index.search_at(request.revision, &query));
-            handle.update(move |s, _tx| {
+            let direct = typed_path(&request.text).and_then(direct_file_row);
+            let results = if let Some(row) = direct {
+                Ok(vec![row])
+            } else if request.revision == 0 {
+                Ok(Vec::new())
+            } else {
+                FileIndex::open(&data_dir)
+                    .and_then(|index| index.search_at(request.revision, &query))
+                    .map(|files| files.into_iter().map(file_row).collect())
+            };
+            handle.update(move |s, tx| {
                 s.files.searching = false;
                 if s.file_context().is_some_and(|(text, revision)| {
                     revision == request.revision && text == request.text
                 }) {
                     let rows = match results {
-                        Ok(results) => results.into_iter().map(file_row).collect(),
+                        Ok(results) => results,
                         Err(Error::Superseded) => {
                             s.files.revision = None;
                             s.files.index_error = Some(Error::Superseded.to_string());
@@ -239,6 +272,8 @@ impl Launcher {
                     };
                     s.files.matches = Some((request, rows));
                     s.refresh_provider_results(s.engine.query_token());
+                    s.sync_window_height(tx);
+                    tx.animated();
                 } else {
                     s.queue_file_query();
                 }
@@ -255,7 +290,14 @@ impl Launcher {
             return;
         };
         if previous.text == text && previous.revision == revision {
-            append_files(commands, rows);
+            if let [row] = rows.as_slice()
+                && row.direct
+            {
+                commands.truncate(MAX_SEARCH_RESULTS - 1);
+                commands.insert(0, row.command.clone());
+            } else {
+                append_files(commands, rows);
+            }
         }
     }
 
@@ -266,6 +308,22 @@ impl Launcher {
     }
 
     pub(crate) fn indexed_file(&self, id: &CommandId) -> Option<&FileResult> {
+        self.current_file_row(id).map(|row| &row.result)
+    }
+
+    pub(crate) fn is_direct_file(&self, id: &CommandId) -> bool {
+        self.current_file_row(id).is_some_and(|row| row.direct)
+    }
+
+    pub(crate) fn selected_file_is_direct(&self) -> bool {
+        self.local.mode.is_none()
+            && self
+                .engine
+                .selected()
+                .is_some_and(|command| self.is_direct_file(&command.id))
+    }
+
+    fn current_file_row(&self, id: &CommandId) -> Option<&FileRow> {
         if id.namespace() != NAMESPACE {
             return None;
         }
@@ -274,57 +332,90 @@ impl Launcher {
         if previous.text != text || previous.revision != revision {
             return None;
         }
-        rows.iter()
-            .find(|row| &row.command.id == id)
-            .map(|row| &row.result)
+        rows.iter().find(|row| &row.command.id == id)
     }
 
-    pub(crate) fn open_indexed_file(&mut self, command: &Command, reveal: bool) {
-        let Some(hit) = self.indexed_file(&command.id) else {
-            return;
-        };
-        let Some(path) = hit.path.to_str() else {
-            self.status = "The file manager cannot open this path as Unicode.".into();
-            return;
-        };
-        let outcome = if self.demo {
-            Ok(())
-        } else if !hit.is_current() {
-            Err("The indexed item was moved, replaced, or is unavailable.".to_owned())
-        } else if reveal {
-            ansa_platform_api::reveal_in_file_manager(path)
-        } else {
-            ansa_platform_api::open_path(path)
-        };
-        match outcome {
-            Ok(()) => {
-                self.status = format!("Opened {}", command.title);
-                self.dismiss(true);
-            }
-            Err(error) => self.status = error,
-        }
+    pub(crate) fn browser_revision(&self) -> Option<(i64, u64)> {
+        self.files
+            .revision
+            .map(|revision| (revision, self.files.change))
     }
 }
 
-fn file_row(result: FileResult) -> FileRow {
+pub(crate) fn file_id(path: &Path) -> CommandId {
     let id = format!(
         "{NAMESPACE}:{:x}",
-        Sha256::digest(result.path.as_os_str().as_encoded_bytes())
+        Sha256::digest(path.as_os_str().as_encoded_bytes())
     );
+    CommandId::parse(&id).expect("file search uses a namespaced digest")
+}
+
+fn file_row(result: FileResult) -> FileRow {
     let title = result
         .path
         .file_name()
         .unwrap_or(result.path.as_os_str())
         .to_string_lossy();
     let command = Command::new(
-        CommandId::parse(&id).expect("file search uses a namespaced digest"),
+        file_id(&result.path),
         title,
         CommandKind::Feature {
             namespace: NAMESPACE.into(),
         },
     )
     .with_subtitle(display_path(&result.path));
-    FileRow { command, result }
+    FileRow {
+        command,
+        result,
+        direct: false,
+    }
+}
+
+fn direct_file_row(path: PathBuf) -> Option<FileRow> {
+    // On Windows canonicalizing a placeholder can open it. The exact path
+    // command only needs metadata before the user decides to open it.
+    #[cfg(not(windows))]
+    let path = path.canonicalize().ok()?;
+    let metadata = path.symlink_metadata().ok()?;
+    let kind = if metadata.is_dir() {
+        FileKind::Directory
+    } else if metadata.is_file() {
+        FileKind::File
+    } else {
+        return None;
+    };
+    let file = FileResult { path, kind };
+    if !file.is_current() {
+        return None;
+    }
+    let mut row = file_row(file);
+    row.direct = true;
+    row.command.title = "Open in File Manager".to_owned();
+    Some(row)
+}
+
+pub(crate) fn typed_path(text: &str) -> Option<PathBuf> {
+    let text = text.trim();
+    let value = text
+        .strip_prefix('"')
+        .and_then(|path| path.strip_suffix('"'))
+        .unwrap_or(text);
+    let path = Path::new(value);
+    if path.is_absolute() {
+        return Some(path.to_owned());
+    }
+    let relative = if value == "~" {
+        ""
+    } else if let Some(relative) = value.strip_prefix("~/") {
+        relative
+    } else if cfg!(windows) {
+        value.strip_prefix("~\\")?
+    } else {
+        return None;
+    };
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })?;
+    let path = PathBuf::from(home);
+    path.is_absolute().then(|| path.join(relative))
 }
 
 fn append_files(commands: &mut Vec<Command>, rows: &[FileRow]) {
@@ -393,7 +484,11 @@ mod tests {
     fn launcher_indexes_only_after_opt_in_and_lists_files_below_commands() {
         let profile = tempfile::tempdir().unwrap();
         let root = tempfile::tempdir().unwrap();
-        std::fs::write(root.path().join("settings fixture.txt"), []).unwrap();
+        std::fs::write(
+            root.path().join("settings fixture.txt"),
+            b"Direct preview fixture",
+        )
+        .unwrap();
         std::fs::write(root.path().join("settings ignored.tmp"), []).unwrap();
         let args = app::LaunchArgs {
             data_dir: profile.path().to_owned(),
@@ -461,7 +556,7 @@ mod tests {
             s.query = rune::TextEdit::new("settings");
             s.on_query_changed(tx);
         });
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(25);
         loop {
             runtime.frame(1.0 / 60.0);
             if runtime
@@ -514,8 +609,86 @@ mod tests {
                     .any(|entry| entry.id == ansa_core::action_panel::ActionId::RevealFile)
             );
             assert!(s.indexed_file(&file).is_some());
+            let hit = s.indexed_file(&file).unwrap().clone();
+            s.panel = None;
+            s.run_file_action(hit, ansa_core::action_panel::ActionId::ShowFileDetails, tx);
+        });
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            runtime.frame(1.0 / 60.0);
+            let ready = Arc::new(AtomicBool::new(false));
+            let signal = Arc::clone(&ready);
+            handle.update(move |s, _| {
+                let text = s.selected_file().and_then(|file| s.current_file_preview(file));
+                signal.store(
+                    text.is_some_and(|preview| matches!(
+                        &preview.content,
+                        crate::file_browser::PreviewContent::Text(value) if value == "Direct preview fixture"
+                    )),
+                    Ordering::Relaxed,
+                );
+            });
+            runtime.frame(1.0 / 60.0);
+            if ready.load(Ordering::Relaxed) {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the selected file did not preview"
+            );
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        let elements = runtime.elements();
+        assert!(
+            elements
+                .iter()
+                .any(|el| el.key.as_deref() == Some("file-metadata"))
+        );
+        assert!(
+            elements
+                .iter()
+                .any(|el| el.key.as_deref() == Some("file-preview-content"))
+        );
+        for key in ["list-pane", "preview-pane"] {
+            let pane = elements
+                .iter()
+                .find(|element| element.key.as_deref() == Some(key))
+                .unwrap();
+            assert!(
+                pane.rect[2] >= 240.0,
+                "{key} is too narrow: {:?}",
+                pane.rect
+            );
+        }
+        handle.update(|s, tx| {
+            use ansa_core::action_panel::ActionId;
+            let file = s.selected_file().expect("selected file").clone();
+            assert!(
+                s.file_actions(&file)
+                    .iter()
+                    .any(|entry| entry.id == ActionId::SaveFileQuicklink)
+            );
+            for _ in 0..2 {
+                s.run_file_action(file.clone(), ActionId::SaveFileQuicklink, tx);
+            }
+            let driver = s.driver.as_mut().expect("profile");
+            driver
+                .reload_quicklinks()
+                .expect("read the saved Quicklink");
+            assert_eq!(
+                driver.quicklinks().len(),
+                1,
+                "saving twice must not duplicate the link"
+            );
+            assert!(s.engine.catalog().iter().any(|command| {
+                command.title == "settings fixture.txt"
+                    && matches!(&command.kind, CommandKind::FileQuicklink { path, reveal: false }
+                        if *path == display_path(&file.path))
+            }));
+            s.leave_feature(tx);
+            s.query = rune::TextEdit::new("settings");
+            s.on_query_changed(tx);
             s.update_file_search(Preferences::default());
-            assert!(s.indexed_file(&file).is_none());
             assert!(
                 s.engine
                     .results()

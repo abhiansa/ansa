@@ -94,6 +94,7 @@ pub(crate) fn favoriteable(command: &Command) -> bool {
             command.kind,
             CommandKind::Application { .. }
                 | CommandKind::Quicklink { .. }
+                | CommandKind::FileQuicklink { .. }
                 | CommandKind::Builtin(_)
         ) || matches!(
             command.id.namespace(),

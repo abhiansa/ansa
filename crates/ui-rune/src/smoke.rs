@@ -91,6 +91,24 @@ pub(crate) fn run(s: &mut Launcher, tx: &mut Tx) {
                 )
         }),
     );
+    let dictation_command = s
+        .engine
+        .catalog()
+        .iter()
+        .find(|command| command.id.as_str() == crate::daily::DICTATION_COMMAND_ID);
+    check(
+        "dictation command is listed without starting recording",
+        dictation_command.is_some()
+            && !s.dictation.settings.enabled
+            && matches!(s.dictation.phase, crate::dictation::DictationPhase::Idle),
+    );
+    check(
+        "dictation command cannot be triggered by a public link",
+        dictation_command.is_some_and(|command| {
+            ansa_alpha::deeplink::target_id(command).is_none()
+                && ansa_alpha::deeplink::command_url(command).is_none()
+        }),
+    );
     check(
         "home rows assembled",
         !s.home.model.rows.is_empty() || s.demo,

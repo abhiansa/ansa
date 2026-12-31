@@ -14,6 +14,7 @@ rusqlite = { version = "=0.34.0", features = ["bundled", "functions"] }
 notify = "9"
 unicode-normalization = "0.1"
 globset = "0.4"
+serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 tempfile = "3"

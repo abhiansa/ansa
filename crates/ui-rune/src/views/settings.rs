@@ -348,7 +348,7 @@ where
 
 type SegmentOption = (&'static str, bool, fn(&mut Launcher, &mut Tx));
 
-fn segmented(label: &str, detail: &str, options: [SegmentOption; 2], t: &Theme) -> El {
+pub(super) fn segmented(label: &str, detail: &str, options: [SegmentOption; 2], t: &Theme) -> El {
     let mut control = row().gap(4.0);
     for (name, active, action) in options {
         control = control.child(
@@ -404,6 +404,8 @@ const GLOBAL: &[usize] = &[0, 2, 3, 4, 5, 10, 8];
 const FEATURES: &[usize] = &[
     1,
     super::files::SECTION,
+    crate::settings::DICTATION_SECTION_INDEX,
+    crate::settings::MODELS_SECTION_INDEX,
     11,
     12,
     13,
@@ -459,6 +461,12 @@ fn matching_pages(indices: &[usize], query: &str) -> Vec<Page> {
                 10 => "access privacy",
                 super::files::SECTION => {
                     "index directories folders drives volumes hidden exclusions"
+                }
+                crate::settings::DICTATION_SECTION_INDEX => {
+                    "speech microphone voice tinyasr whisper parakeet offline transcribe history model shortcut hold toggle language paste copy"
+                }
+                crate::settings::MODELS_SECTION_INDEX => {
+                    "local models tinyasr whisper parakeet download delete storage speech transcription"
                 }
                 _ => "",
             };
@@ -761,6 +769,8 @@ fn section_icon(index: usize) -> Icon {
         11 => Icon::Documents,
         12 => Icon::Terminal,
         13 => Icon::Camera,
+        crate::settings::DICTATION_SECTION_INDEX => Icon::Microphone,
+        crate::settings::MODELS_SECTION_INDEX => Icon::Layers,
         super::files::SECTION => Icon::Folder,
         _ => Icon::Settings,
     }
@@ -1085,7 +1095,9 @@ fn extension_command_detail(s: &Launcher, command: &Command, t: &Theme, scale: f
             t,
             move |s, _tx| s.set_extension_enabled(&id, !enabled),
         ));
-    } else if let CommandKind::Quicklink { url } = &command.kind {
+    } else if let CommandKind::Quicklink { url } | CommandKind::FileQuicklink { path: url, .. } =
+        &command.kind
+    {
         content = content
             .child(el().h(22.0))
             .child(
@@ -1686,6 +1698,12 @@ fn settings_content(s: &Launcher, t: &Theme, width: f32, height: f32) -> El {
         super::files::SECTION => {
             pane = pane.child(super::files::settings_content(s, t));
         }
+        crate::settings::DICTATION_SECTION_INDEX => {
+            pane = pane.child(super::dictation::settings_content(s, t));
+        }
+        crate::settings::MODELS_SECTION_INDEX => {
+            pane = pane.child(super::dictation::models_settings_content(s, t));
+        }
         _ => {
             pane = pane
                 .child(section_title(
@@ -1776,7 +1794,7 @@ fn status_line(label: &'static str, value: &str, t: &Theme) -> El {
 }
 
 pub(super) fn action_button_local<F>(
-    key: &'static str,
+    key: impl rune::IntoMemoKey,
     label: &str,
     primary: bool,
     t: &Theme,
@@ -1817,6 +1835,9 @@ fn shortcut_slug(kind: ShortcutKind) -> &'static str {
         ShortcutKind::Summon => "launcher",
         ShortcutKind::ClipboardHistory => "clipboard-history",
         ShortcutKind::ClipboardSequential => "clipboard-sequential",
+        ShortcutKind::DictationHold => "dictation-hold",
+        ShortcutKind::DictationToggle => "dictation-toggle",
+        ShortcutKind::DictationCancel => "dictation-cancel",
     }
 }
 
@@ -1825,6 +1846,9 @@ fn shortcut_setting_title(kind: ShortcutKind) -> &'static str {
         ShortcutKind::Summon => "Launcher shortcut",
         ShortcutKind::ClipboardHistory => "Clipboard history shortcut",
         ShortcutKind::ClipboardSequential => "Sequential paste shortcut",
+        ShortcutKind::DictationHold => "Hold-to-talk shortcut",
+        ShortcutKind::DictationToggle => "Toggle dictation shortcut",
+        ShortcutKind::DictationCancel => "Cancel recording shortcut",
     }
 }
 
@@ -1965,7 +1989,7 @@ fn popover_modifier_keycap(
 }
 
 /// Row-anchored shortcut recorder field used in General and Clipboard settings.
-fn shortcut_setting_row(s: &Launcher, kind: ShortcutKind, t: &Theme) -> El {
+pub(super) fn shortcut_setting_row(s: &Launcher, kind: ShortcutKind, t: &Theme) -> El {
     let active = s
         .settings
         .hotkey

@@ -433,11 +433,15 @@ impl DailyDriver {
 
     /// Commits a still-current preview and persists the library.
     pub fn commit_quicklink(&mut self, preview: &Preview) -> Result<Quicklink, AlphaError> {
+        let previous = self.quicklinks.clone();
         let link = self
             .quicklinks
             .commit(preview)
             .map_err(|error| AlphaError::Quicklink(error.to_string()))?;
-        self.save_quicklinks()?;
+        if let Err(error) = self.save_quicklinks() {
+            self.quicklinks = previous;
+            return Err(error);
+        }
         Ok(link)
     }
 

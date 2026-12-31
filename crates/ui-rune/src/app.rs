@@ -100,6 +100,7 @@ pub(crate) struct Launcher {
     pub(crate) disk_dots: crate::views::disk_usage::DiskDots,
     pub(crate) extensions: ansa_extensions::ExtensionHost,
     pub(crate) ai: crate::ai::AiState,
+    pub(crate) dictation: crate::dictation::DictationUi,
     pub(crate) driver: Option<ansa_alpha::DailyDriver>,
     pub(crate) data_dir: PathBuf,
     pub(crate) storage_error: Option<String>,
@@ -262,6 +263,7 @@ impl Launcher {
             disk_dots: crate::views::disk_usage::DiskDots::default(),
             extensions,
             ai: crate::ai::AiState::default(),
+            dictation: crate::dictation::DictationUi::default(),
             driver: None,
             data_dir: args.data_dir.clone(),
             storage_error: None,
@@ -378,6 +380,7 @@ impl Launcher {
                 None
             };
         }
+        self.dictation_load();
         let saved_hotkey = self
             .driver
             .as_ref()
@@ -386,8 +389,11 @@ impl Launcher {
             .canonical();
         if !args.fixture_run || self.a11y_fixture {
             let handle = self.handle.clone();
+            let dictation_shortcuts = self.dictation.hotkey_config();
             self.hotkeys
-                .install(Some(&saved_hotkey), move || handle.wake());
+                .install(Some(&saved_hotkey), &dictation_shortcuts, move || {
+                    handle.wake()
+                });
         }
         if let Some(setup) = self.setup.as_mut() {
             setup.sync_candidate(&self.hotkeys.label(ShortcutKind::Summon));
@@ -639,7 +645,7 @@ impl Launcher {
     }
 
     pub(crate) fn launcher_height(&self) -> f32 {
-        if self.deeplink_confirm.is_some() {
+        if self.deeplink_confirm.is_some() || self.files.browser.quick_look {
             return home::EXPANDED_HEIGHT;
         }
         let ai_mode = self.ai.quick.launcher_mode;
@@ -997,6 +1003,8 @@ impl Launcher {
             self.reset_launcher_ai_chat();
         }
         self.deeplink_confirm = None;
+        self.files.browser.confirm_trash = None;
+        self.files.browser.quick_look = false;
         self.pending_deeplinks.clear();
         self.visible = false;
         self.handle.hide();
@@ -1018,6 +1026,11 @@ impl Launcher {
         let was_hidden = !self.visible;
         if was_hidden {
             self.capture_insertion_target();
+            if let Some(current) = ansa_platform_api::foreground::foreground_application()
+                && current.process_id != Some(std::process::id())
+            {
+                self.dictation.last_foreign_app = Some(current);
+            }
         }
         #[cfg(windows)]
         if !self.demo && !self.fixture_run() {
@@ -1798,6 +1811,7 @@ impl Launcher {
 
     pub(crate) fn poll(&mut self, _now: f64, tx: &mut Tx) -> bool {
         self.poll_root_lookup();
+        self.start_file_search_after_init();
         let mut changed = false;
         let (ai_changed, ai_active) = crate::ai::poll_ai(self, tx);
         changed |= ai_changed;
@@ -1807,7 +1821,10 @@ impl Launcher {
             changed = true;
         }
         changed |= self.poll_camera();
+        let (dictation_changed, dictation_active) = self.poll_dictation(tx);
+        changed |= dictation_changed;
         changed |= self.poll_disk_usage(tx);
+        self.refresh_file_preview();
         if self.last_power_check.elapsed() >= Duration::from_secs(1) {
             self.last_power_check = Instant::now();
             let fallback = glass_fallback_active();
@@ -1818,11 +1835,18 @@ impl Launcher {
         }
         // Global shortcuts.
         let queued = self.hotkeys.queue.drain();
-        for (kind, at, event) in queued {
+        for (kind, at, event, released) in queued {
             if at.elapsed() > Duration::from_secs(2) {
                 continue;
             }
             if !self.hotkeys.accepts(kind, event) {
+                continue;
+            }
+            if released {
+                if kind == ShortcutKind::DictationHold {
+                    self.dictation_hold_released(tx);
+                    changed = true;
+                }
                 continue;
             }
             if self.record_registered_hotkey(kind) {
@@ -1846,6 +1870,18 @@ impl Launcher {
                 }
                 ShortcutKind::ClipboardSequential => {
                     self.sequential_clipboard_paste(tx);
+                    changed = true;
+                }
+                ShortcutKind::DictationHold => {
+                    self.dictation_shortcut_pressed(crate::dictation::DictationMode::Hold, tx);
+                    changed = true;
+                }
+                ShortcutKind::DictationToggle => {
+                    self.dictation_shortcut_pressed(crate::dictation::DictationMode::Toggle, tx);
+                    changed = true;
+                }
+                ShortcutKind::DictationCancel => {
+                    self.dictation_cancel_shortcut(tx);
                     changed = true;
                 }
             }
@@ -1935,6 +1971,8 @@ impl Launcher {
             if (cfg!(windows) && self.setup_shortcut_recording()) || camera_fast || ai_frame_active
             {
                 Duration::from_millis(16)
+            } else if dictation_active {
+                Duration::from_millis(50)
             } else if (self.startup_smoke && self.smoke_frames < 2) || shrink_pending {
                 Duration::from_millis(30)
             } else if self.camera_active()

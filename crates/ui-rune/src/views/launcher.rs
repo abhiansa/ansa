@@ -507,6 +507,41 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         panel = panel.child(floating_search(s, &t, ui_scale));
         if s.active_feature_kind() == Some(FeatureKind::Extensions) {
             panel = panel.child(crate::views::extension_ui::floating_footer(s, &t));
+        } else if let Some(mode) = s
+            .browser_mode()
+            .filter(|mode| mode.selected().is_some() || mode.typed_path().is_some())
+        {
+            let label = if mode.typed_path().is_some()
+                || mode
+                    .selected()
+                    .is_some_and(|file| file.kind == ansa_file_search::FileKind::Directory)
+            {
+                "Browse"
+            } else {
+                "Open"
+            };
+            let palette = FloatingPillPalette::from_theme(&t, s.panel.is_some());
+            panel = panel.child(
+                row()
+                    .gap(6.0)
+                    .pin(
+                        None,
+                        None,
+                        Some(FLOATING_FOOTER_INSET),
+                        Some(FLOATING_FOOTER_INSET),
+                    )
+                    .child(
+                        floating_pill("file-footer-open", label.to_owned(), s.panel.is_some(), &t)
+                            .role("button")
+                            .focusable(true)
+                            .hit()
+                            .cursor(Cursor::Pointer)
+                            .on_press(|s: &mut Launcher, tx: &mut Tx| s.activate_file_row(tx))
+                            .child(text(label).font(sans(12.0, 500.0)).color(t.text))
+                            .child(keycap_styled("↵", palette.keycap_fill, palette.keycap_text)),
+                    )
+                    .child(floating_actions_button(s, &t)),
+            );
         } else if s
             .emoji
             .as_ref()
@@ -527,6 +562,15 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
     }
     if s.local.clipboard_confirm.is_some() {
         panel = panel.child(clipboard_confirm(s, &t));
+    }
+    if let Some(file) = &s.files.browser.confirm_trash {
+        panel = panel.child(super::files::trash_confirmation(s, file, &t));
+    }
+    if s.files.browser.quick_look {
+        panel = panel.child(super::files::quick_look(s, &t));
+    }
+    if let Some(menu) = super::files::file_menu(s, &t) {
+        panel = panel.child(menu);
     }
     if s.local.quick_look.is_some() {
         panel = panel.child(clipboard_quick_look(s, &t, ui_scale));
@@ -1080,6 +1124,12 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
                 },
             ));
     }
+    if let Some(mode) = s.browser_mode() {
+        if mode.folder().is_some() {
+            bar = bar.child(super::files::sort_control(s, mode, t));
+        }
+        bar = bar.child(super::files::header_filter(mode, t));
+    }
     bar = bar.child(icon_button(
         "header-settings",
         "Open Settings",
@@ -1139,7 +1189,11 @@ fn root_surface(s: &Launcher, t: &Theme, scale: f32) -> El {
     results_view(s, t, scale)
 }
 
-fn split_layout(list: El, right: El, t: &Theme) -> El {
+pub(super) fn split_layout(list: El, right: El, t: &Theme) -> El {
+    split_layout_with_weights(list, right, t, (6.0, 5.0))
+}
+
+pub(super) fn split_layout_with_weights(list: El, right: El, t: &Theme, weights: (f32, f32)) -> El {
     row()
         .key("split")
         .w_full()
@@ -1150,7 +1204,7 @@ fn split_layout(list: El, right: El, t: &Theme) -> El {
                 .w_full()
                 .h_full()
                 .min_h(0.0)
-                .grow(6.0)
+                .grow(weights.0)
                 .shrink()
                 .child(list),
         )
@@ -1167,13 +1221,13 @@ fn split_layout(list: El, right: El, t: &Theme) -> El {
             el().key("preview-pane")
                 .h_full()
                 .min_h(0.0)
-                .grow(5.0)
+                .grow(weights.1)
                 .shrink()
                 .child(right),
         )
 }
 
-fn list_shell(children: Vec<El>) -> El {
+pub(super) fn list_shell(children: Vec<El>) -> El {
     let mut list = col()
         .key("list")
         .w_full()
@@ -1309,6 +1363,16 @@ fn command_row(
 fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
     let results = s.engine.results();
     let mut rows = Vec::new();
+    if let Some(message) = &s.files.browser.feedback {
+        rows.push(
+            text(message.clone())
+                .key("files-feedback")
+                .font(sans(12.0, 500.0))
+                .color(t.muted_text)
+                .px(12.0)
+                .wrap(),
+        );
+    }
     let has_calculation = s.calculator.card_visible(&s.query.text);
     let selected_index = if has_calculation && s.calculator.selected {
         None
@@ -1336,10 +1400,10 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
         } else {
             presentation.category
         };
-        if file.is_some() && show_file_header {
+        if file.is_some() && !s.is_direct_file(&command.id) && show_file_header {
             show_file_header = false;
             rows.push(
-                text("Files & folders")
+                text("Files")
                     .key("file-result-heading")
                     .font(sans(11.0, 600.0))
                     .color(t.muted_text)
@@ -1380,6 +1444,12 @@ fn results_view(s: &Launcher, t: &Theme, scale: f32) -> El {
                     let Some(command) = s.engine.selected().cloned() else {
                         return;
                     };
+                    if tx.press_clicks() < 2
+                        && s.indexed_file(&command.id).is_some()
+                        && !s.is_direct_file(&command.id)
+                    {
+                        return;
+                    }
                     s.execute_root_command(&command, tx);
                 })
                 .child(command_artwork(s, command, 28.0, *t, selected, scale))
@@ -1545,6 +1615,7 @@ fn floating_search(s: &Launcher, t: &Theme, scale: f32) -> El {
             FeatureKind::Extensions => crate::views::extension_ui::search_pill(s),
             FeatureKind::Camera => (Icon::Aperture, "Camera".to_owned()),
             FeatureKind::DiskUsage => (Icon::Layers, "Disk Usage".to_owned()),
+            FeatureKind::Files => (Icon::Folder, "Search Files".to_owned()),
         }
     } else if s.emoji.is_some() {
         (
@@ -1694,6 +1765,7 @@ fn feature_surface(
         FeatureMode::DiskUsage(mode) => {
             crate::views::disk_usage::surface(mode, &s.disk_dots, t, scale, reduced_motion)
         }
+        FeatureMode::Files(mode) => super::files::browser(s, mode, t),
     }
 }
 
@@ -4909,6 +4981,13 @@ fn action_icon(action: ansa_core::action_panel::ActionId, camera: bool) -> Icon 
     }
     match action {
         Id::Primary => Icon::Open,
+        Id::OpenFile | Id::OpenFileLocation | Id::PasteAsFile => Icon::Open,
+        Id::CopyFilePath | Id::CopyFileName => Icon::Copy,
+        Id::ShowFileDetails => Icon::Info,
+        Id::QuickLookFile => Icon::ClipboardImage,
+        Id::ToggleFilePin => Icon::Pin,
+        Id::ShareFile => Icon::Link,
+        Id::TrashFile => Icon::Trash,
         Id::CopyTarget | Id::CopyName => Icon::Copy,
         Id::CalculatorCopyExpression
         | Id::CalculatorCopyCalculation
@@ -4921,9 +5000,10 @@ fn action_icon(action: ansa_core::action_panel::ActionId, camera: bool) -> Icon 
         Id::CalculatorDeleteEntry | Id::CalculatorClearHistory | Id::EmojiClearRecents => {
             Icon::Trash
         }
-        Id::RevealApplication | Id::RevealFile | Id::OpenApplicationWorkingDirectory => {
-            Icon::Folder
-        }
+        Id::RevealApplication
+        | Id::RevealFile
+        | Id::BrowseFileFolder
+        | Id::OpenApplicationWorkingDirectory => Icon::Folder,
         Id::RelaunchApplication => Icon::App,
         Id::RunAsAdministrator | Id::RunAsDifferentUser => Icon::Warning,
         Id::ConfigureCommand | Id::ShowAdvancedOptions | Id::ManageInstalledApps => Icon::Settings,
@@ -4931,7 +5011,7 @@ fn action_icon(action: ansa_core::action_panel::ActionId, camera: bool) -> Icon 
         Id::ToggleApplicationGame => Icon::App,
         Id::CreateSnippet | Id::CreateScript => Icon::Plus,
         Id::CycleClipboardFilter | Id::ExtensionSection(_) => Icon::CheckList,
-        Id::CopyDeeplink => Icon::Link,
+        Id::CopyDeeplink | Id::SaveFileQuicklink => Icon::Link,
         Id::ToggleFavorite => Icon::Pin,
         Id::MoveFavoriteUp | Id::MoveFavoriteDown => Icon::WindowMove,
         Id::AssignAlias | Id::AssignHotkey => Icon::Doc,
@@ -4997,6 +5077,7 @@ fn action_panel(
                 mode.selected_name().or_else(|| Some("Camera".to_owned()))
             }
             Some(FeatureMode::DiskUsage(_)) => None,
+            Some(FeatureMode::Files(mode)) => mode.selected().map(super::files::file_name),
             None => None,
         });
     let emoji = s.emoji.is_some();
@@ -5125,7 +5206,7 @@ fn action_panel(
             col()
                 .key("action-list")
                 .w_full()
-                .max_h(260.0)
+                .max_h((s.launcher_height() - 152.0).clamp(48.0, 260.0))
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
@@ -5555,7 +5636,7 @@ fn alias_editor(s: &Launcher, t: &Theme) -> El {
     modal_overlay(card)
 }
 
-fn modal_overlay(content: El) -> El {
+pub(super) fn modal_overlay(content: El) -> El {
     el().key("modal")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .center()

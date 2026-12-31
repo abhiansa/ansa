@@ -15,7 +15,9 @@ mod watch;
 
 pub use index::{FileIndex, IndexReport, Indexer};
 pub use paths::Scope;
-pub use query::{FileKind, FileQuery, FileResult, MAX_RESULTS};
+pub use query::{
+    FileCategory, FileKind, FileQuery, FileResult, FolderSort, MAX_RESULTS, unix_seconds,
+};
 pub use watch::{WatchReport, WatchUpdate};
 
 use std::fmt;
@@ -29,6 +31,10 @@ pub enum Error {
     NotIndexed,
     /// The cache is not a supported Ansa file index.
     IncompatibleIndex,
+    /// Additional metadata requires a refresh of an older index.
+    NeedsRefresh,
+    /// The directory is not present in the current index.
+    FolderOutsideIndex(PathBuf),
     /// At least one directory root is required.
     NoRoots,
     /// A requested root or exclusion could not be resolved.
@@ -54,6 +60,13 @@ impl fmt::Display for Error {
         match self {
             Self::NotIndexed => write!(fmt, "no file index yet; run `ansa files index <root>`"),
             Self::IncompatibleIndex => write!(fmt, "unsupported file index; rebuild its cache"),
+            Self::NeedsRefresh => write!(
+                fmt,
+                "refresh the file index to enable browsing and date filters"
+            ),
+            Self::FolderOutsideIndex(path) => {
+                write!(fmt, "folder is not indexed: {}", path.display())
+            }
             Self::NoRoots => write!(fmt, "select at least one directory to index"),
             Self::InvalidPath(path, error) => write!(fmt, "{}: {error}", path.display()),
             Self::InvalidRoot(path) => write!(fmt, "invalid index root: {}", path.display()),

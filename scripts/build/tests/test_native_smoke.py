@@ -159,7 +159,10 @@ class NativeSmokeWorkflowContractTests(unittest.TestCase):
         build = workflow.index("cargo build -p ansa-desktop --locked --offline")
         smoke = workflow.index("scripts/build/native_smoke.py")
         self.assertGreater(smoke, build)
-        self.assertIn("python -m unittest discover -s scripts/build/tests -v", workflow)
+        self.assertIn(
+            "${{ env.SMOKE_PYTHON }} -m unittest discover -s scripts/build/tests -v",
+            workflow,
+        )
 
     def test_linux_prerequisites_are_present(self) -> None:
         workflow = self.read(".github/workflows/ci.yml")

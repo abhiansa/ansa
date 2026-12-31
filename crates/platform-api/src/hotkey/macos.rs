@@ -148,27 +148,29 @@ extern "C" fn handle_hotkey(_: *mut c_void, event: EventRef, _: *mut c_void) -> 
         .try_with(|state| {
             let mut state = state.try_borrow_mut().ok()?;
             let route = state.callbacks.get_mut(&id.id)?;
-            let delivery = match kind {
+            match kind {
                 EVENT_HOTKEY_PRESSED if !route.down && !secure => {
                     route.down = true;
-                    Some(route.delivery.clone())
+                    Some((route.delivery.clone(), false))
                 }
                 EVENT_HOTKEY_RELEASED => {
+                    let was_down = route.down;
                     route.down = false;
-                    None
+                    was_down.then(|| (route.delivery.clone(), true))
                 }
                 _ => None,
-            };
-            Some(delivery)
+            }
         })
         .ok()
         .flatten();
-    let Some(callback) = callback else {
+    let Some((callback, released)) = callback else {
         return EVENT_NOT_HANDLED;
     };
-    if let Some(callback) = callback {
-        // route.down was already latched for a pre-fence press, so its release
-        // still resets state; only callback delivery is suppressed.
+    // route.down was already latched for a pre-fence press, so its release
+    // still resets state; only callback delivery is suppressed.
+    if released {
+        callback.call_release_at(event_time);
+    } else {
         callback.call_at(event_time);
     }
     0

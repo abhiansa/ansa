@@ -6,6 +6,7 @@ pub(crate) mod ai_settings;
 pub(crate) mod calculator;
 pub(crate) mod camera;
 pub(crate) mod clipboard;
+pub(crate) mod dictation;
 pub(crate) mod disk_usage;
 pub(crate) mod emoji;
 pub(crate) mod extension_ui;

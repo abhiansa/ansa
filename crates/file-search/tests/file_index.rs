@@ -4,9 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
-use ansa_file_search::{Error, FileIndex, FileKind, FileQuery, Indexer, Scope, WatchUpdate};
+use ansa_file_search::{
+    Error, FileCategory, FileIndex, FileKind, FileQuery, FolderSort, Indexer, Scope, WatchUpdate,
+};
 
 fn names(index: &FileIndex, text: &str) -> Vec<String> {
     index
@@ -26,6 +28,109 @@ fn names(index: &FileIndex, text: &str) -> Vec<String> {
 
 fn scope(root: &Path) -> Scope {
     Scope::new(&[root.to_owned()], &[]).unwrap()
+}
+
+#[test]
+fn browsing_and_filters_apply_before_the_result_limit() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    let root = root.path().canonicalize().unwrap();
+    let nested = root.join("nested");
+    fs::create_dir(&nested).unwrap();
+    for (file, seconds) in [
+        (root.join("a-old.txt"), 1_000_000),
+        (root.join("b-new.png"), 1_500_000),
+        (root.join("c-new.txt"), 1_400_000),
+        (nested.join("newest.txt"), 1_600_000),
+    ] {
+        fs::File::create(file)
+            .unwrap()
+            .set_modified(UNIX_EPOCH + Duration::from_secs(seconds))
+            .unwrap();
+    }
+    Indexer::open(profile.path())
+        .unwrap()
+        .rebuild(&scope(&root), &AtomicBool::new(false))
+        .unwrap();
+    let index = FileIndex::open(profile.path()).unwrap();
+    let hits = index
+        .search(&FileQuery {
+            folder: Some(&root),
+            category: Some(FileCategory::Documents),
+            modified_since: Some(1_300_000),
+            extension: Some(".TXT"),
+            limit: 1,
+            ..FileQuery::new("")
+        })
+        .unwrap();
+    assert_eq!(hits[0].path, root.join("c-new.txt"));
+    let newest_docs = index
+        .search(&FileQuery {
+            folder: Some(&root),
+            folder_sort: FolderSort::Modified,
+            category: Some(FileCategory::Documents),
+            limit: 1,
+            ..FileQuery::new("txt")
+        })
+        .unwrap();
+    assert_eq!(newest_docs[0].path, root.join("c-new.txt"));
+
+    let recent = index
+        .search(&FileQuery {
+            recent: true,
+            limit: 2,
+            ..FileQuery::new("")
+        })
+        .unwrap();
+    assert_eq!(recent[0].path, nested.join("newest.txt"));
+    assert_eq!(recent[1].path, root.join("b-new.png"));
+    assert!(matches!(
+        index.search(&FileQuery {
+            folder: Some(profile.path()),
+            ..FileQuery::new("")
+        }),
+        Err(Error::FolderOutsideIndex(_)),
+    ));
+}
+
+#[test]
+fn an_existing_browse_index_can_be_read_and_upgraded_for_creation_sort() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = tempfile::tempdir().unwrap();
+    let scope = scope(root.path());
+    fs::write(root.path().join("keep.txt"), []).unwrap();
+    let cancel = AtomicBool::new(false);
+    Indexer::open(profile.path())
+        .unwrap()
+        .rebuild(&scope, &cancel)
+        .unwrap();
+    let database = profile.path().join("file-search").join("index.sqlite");
+    let legacy = rusqlite::Connection::open(&database).unwrap();
+    legacy
+        .execute_batch("ALTER TABLE entries DROP COLUMN created; PRAGMA user_version = 3;")
+        .unwrap();
+    drop(legacy);
+    let query = FileQuery {
+        folder: Some(&scope.roots()[0]),
+        folder_sort: FolderSort::Created,
+        ..FileQuery::new("")
+    };
+    let previous = FileIndex::open(profile.path())
+        .unwrap()
+        .search(&query)
+        .unwrap();
+    assert_eq!(previous.len(), 1);
+    Indexer::open(profile.path())
+        .unwrap()
+        .rebuild(&scope, &cancel)
+        .unwrap();
+    assert_eq!(
+        FileIndex::open(profile.path())
+            .unwrap()
+            .search(&query)
+            .unwrap(),
+        previous
+    );
 }
 
 #[test]
@@ -83,6 +188,7 @@ fn persistent_name_and_path_search_obeys_scope_and_filters() {
             extension: Some(".TXT"),
             kind: Some(FileKind::File),
             limit: 1,
+            ..FileQuery::new("report")
         })
         .unwrap();
     assert_eq!(hits.len(), 1);
@@ -180,7 +286,9 @@ fn live_scans_keep_the_same_hidden_and_glob_policy_and_validate_the_scope_revisi
     ));
 }
 
-#[cfg(unix)]
+// APFS rejects non-UTF-8 filenames with EILSEQ, so exercise arbitrary native
+// bytes on Linux where the filesystem accepts them.
+#[cfg(target_os = "linux")]
 #[test]
 fn results_retain_non_unicode_native_filenames() {
     use std::ffi::OsString;

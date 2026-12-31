@@ -45,6 +45,8 @@
 #[cfg(windows)]
 mod console;
 #[cfg(windows)]
+mod file_actions;
+#[cfg(windows)]
 mod grab;
 #[cfg(not(windows))]
 use std::path::Path;
@@ -54,6 +56,7 @@ mod focus;
 mod foreground;
 #[cfg(windows)]
 mod hotkey;
+mod hotkey_release;
 #[cfg(windows)]
 mod icons;
 #[cfg(windows)]
@@ -100,6 +103,8 @@ mod window_icon;
 
 #[cfg(windows)]
 pub use console::attach_parent_console;
+#[cfg(windows)]
+pub use file_actions::{share_file, trash_file};
 pub use focus::{
     capture_foreground_target, dismiss_launcher, launcher_is_foreground, FocusRestoreOutcome,
     FocusTarget,
@@ -110,6 +115,8 @@ pub use foreground::foreground_application;
 pub use grab::{GrabEvent, KeyGrab};
 #[cfg(windows)]
 pub use hotkey::{HotkeyError, HotkeyManager, HotkeyRegistration};
+#[cfg(windows)]
+pub use hotkey_release::ShortcutReleaseWatcher;
 #[cfg(windows)]
 pub use icons::{
     extract_icon_to_ico, validate_ico, MAX_ICON_DIMENSION, MAX_ICON_INDEX, MAX_ICO_BYTES,

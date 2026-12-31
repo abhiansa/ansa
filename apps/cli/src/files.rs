@@ -2,12 +2,17 @@ use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
-use ansa_file_search::{FileIndex, FileKind, FileQuery, IndexReport, Indexer, MAX_RESULTS, Scope};
+use ansa_file_search::{
+    FileCategory, FileIndex, FileKind, FileQuery, IndexReport, Indexer, MAX_RESULTS, Scope,
+    unix_seconds,
+};
 
 const HELP: &str = "\
   ansa files index <root>... [--exclude <path>]... [--data-dir <dir>]
   ansa files watch [<root>...] [--exclude <path>]... [--data-dir <dir>]
-  ansa files search [<query>] [--ext <extension>] [--kind file|dir] [--limit N] [--data-dir <dir>]
+  ansa files search [<query>] [--ext <extension>] [--kind file|dir]
+                    [--category images|documents|media|archives]
+                    [--modified-within <days>] [--limit N] [--data-dir <dir>]
 
 Use `watch` to keep the index current while the command runs (Ctrl+C to stop).
 Without roots, `watch` resumes the scope from the last index. In a separate
@@ -48,6 +53,24 @@ pub fn run(args: &[OsString]) -> Result<(), String> {
                     "dir" => Some(FileKind::Directory),
                     _ => return Err("--kind must be file or dir".into()),
                 };
+            }
+            Some("--category") if command == "search" => {
+                let name = text(args.next().ok_or_else(missing)?)?;
+                filters.category = Some(
+                    FileCategory::ALL
+                        .into_iter()
+                        .find(|category| category.name().eq_ignore_ascii_case(name))
+                        .ok_or("--category must be images, documents, media, or archives")?,
+                );
+            }
+            Some("--modified-within") if command == "search" => {
+                let days = text(args.next().ok_or_else(missing)?)?
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|days| *days > 0)
+                    .ok_or("--modified-within must be a positive number of days")?;
+                filters.modified_since =
+                    Some(unix_seconds(std::time::SystemTime::now()) - i64::from(days) * 86_400);
             }
             Some("--limit") if command == "search" => {
                 filters.limit = text(args.next().ok_or_else(missing)?)?

@@ -219,6 +219,7 @@ pub fn target_id(command: &Command) -> Option<CommandId> {
             command.id.namespace() == "quicklink"
                 && scheme_of(url).is_some_and(|scheme| is_web_scheme(&scheme))
         }
+        CommandKind::FileQuicklink { .. } => false,
         CommandKind::Feature { namespace } => {
             command.id.namespace() == namespace
                 && (namespace == "extension"

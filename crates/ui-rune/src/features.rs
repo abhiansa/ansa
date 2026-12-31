@@ -26,6 +26,7 @@ use crate::Launcher;
 use crate::daily;
 use crate::disk_usage::DiskUsage;
 use crate::extensions::ExtensionMode;
+use crate::file_browser::FileBrowser;
 use crate::link_preview::{LinkMetadata, LinkStage};
 use crate::setup::SetupState;
 use crate::views::camera::CameraUi;
@@ -58,6 +59,7 @@ pub(crate) enum FeatureKind {
     Extensions,
     Camera,
     DiskUsage,
+    Files,
 }
 
 impl FeatureKind {
@@ -70,6 +72,7 @@ impl FeatureKind {
             Self::Extensions => "extensions",
             Self::Camera => "camera",
             Self::DiskUsage => "disk-usage",
+            Self::Files => "files",
         }
     }
 
@@ -83,6 +86,7 @@ impl FeatureKind {
             Self::Extensions => "Search extensions…",
             Self::Camera => "Camera",
             Self::DiskUsage => "Filter storage results…",
+            Self::Files => "Search files…",
         }
     }
 }
@@ -137,6 +141,7 @@ pub(crate) enum FeatureMode {
     Extensions(ExtensionMode),
     Camera(CameraUi),
     DiskUsage(DiskUsage),
+    Files(FileBrowser),
 }
 
 impl FeatureMode {
@@ -149,6 +154,7 @@ impl FeatureMode {
             Self::Extensions(_) => FeatureKind::Extensions,
             Self::Camera(_) => FeatureKind::Camera,
             Self::DiskUsage(_) => FeatureKind::DiskUsage,
+            Self::Files(_) => FeatureKind::Files,
         }
     }
 
@@ -170,6 +176,7 @@ impl FeatureMode {
             Self::Extensions(mode) => mode.query = query.to_owned(),
             Self::Camera(_) => {}
             Self::DiskUsage(mode) => mode.set_query(query),
+            Self::Files(mode) => mode.set_query(query),
         }
     }
 
@@ -184,6 +191,7 @@ impl FeatureMode {
                 let _ = mode.cycle(delta);
             }
             Self::DiskUsage(mode) => mode.select(delta),
+            Self::Files(mode) => mode.select(delta),
         }
     }
 
@@ -196,6 +204,7 @@ impl FeatureMode {
             Self::Extensions(mode) => mode.select_index(index),
             Self::Camera(mode) => mode.select_index(index),
             Self::DiskUsage(mode) => mode.select_index(index),
+            Self::Files(mode) => mode.select_index(index),
         }
     }
 
@@ -208,6 +217,7 @@ impl FeatureMode {
             Self::Extensions(mode) => mode.row_count,
             Self::Camera(mode) => mode.device_count(),
             Self::DiskUsage(mode) => mode.rows.len(),
+            Self::Files(mode) => mode.rows.len(),
         }
     }
 }
@@ -958,6 +968,7 @@ impl Launcher {
         }
         self.append_file_results(&mut commands);
         self.engine.apply_batch(token, commands);
+        self.refresh_file_preview();
     }
 
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -983,6 +994,7 @@ impl Launcher {
 
     pub(crate) fn on_query_changed(&mut self, tx: &mut Tx) {
         self.deeplink_search_active = false;
+        self.files.browser.feedback = None;
         if self.ai.quick.open {
             return;
         }
@@ -1179,6 +1191,7 @@ impl Launcher {
             }
             FeatureKind::Camera => FeatureMode::Camera(CameraUi::start()),
             FeatureKind::DiskUsage => FeatureMode::DiskUsage(DiskUsage::open()),
+            FeatureKind::Files => FeatureMode::Files(FileBrowser::default()),
         }
     }
 
@@ -1204,6 +1217,10 @@ impl Launcher {
         } else {
             mode.set_query(&query);
         }
+        if kind == FeatureKind::Files {
+            self.files.browser.feedback = None;
+            self.refresh_file_browser();
+        }
     }
 
     pub(crate) fn feature_navigate(&mut self, delta: i32) {
@@ -1218,6 +1235,7 @@ impl Launcher {
         if self.active_feature_kind() == Some(FeatureKind::Clipboard) {
             self.load_clipboard_preview();
         }
+        self.refresh_file_preview();
     }
 
     pub(crate) fn select_feature_row(&mut self, index: usize) {
@@ -1232,6 +1250,7 @@ impl Launcher {
         if self.active_feature_kind() == Some(FeatureKind::Clipboard) {
             self.load_clipboard_preview();
         }
+        self.refresh_file_preview();
     }
 
     pub(crate) fn refresh_clipboard_rows(&mut self, query: &str) {
@@ -1726,6 +1745,7 @@ impl Launcher {
         } else if let Some(mode) = self.local.mode.as_mut() {
             mode.set_query(query);
         }
+        self.refresh_file_browser();
     }
 
     pub(crate) fn enter_feature(&mut self, kind: FeatureKind, query: &str, tx: &mut Tx) {
@@ -1762,11 +1782,18 @@ impl Launcher {
         } else if let Some(mode) = self.local.mode.as_mut() {
             mode.set_query(query);
         }
+        self.files.browser.feedback = None;
+        self.refresh_file_browser();
         tx.focus("feature-search", false);
         self.sync_window_height(tx);
     }
 
     pub(crate) fn leave_feature(&mut self, tx: &mut Tx) {
+        let return_search = match self.local.mode.as_mut() {
+            Some(FeatureMode::Files(mode)) => mode.return_search.take(),
+            _ => None,
+        };
+        self.files.browser.quick_look = false;
         self.close_quick_look();
         self.leave_feature_mode();
         self.feature_edit = TextEdit::new("");
@@ -1774,6 +1801,10 @@ impl Launcher {
         self.query.focused = true;
         self.engine.set_query("");
         self.emoji = None;
+        if let Some(query) = return_search {
+            self.query.replace_text(&query);
+            self.on_query_changed(tx);
+        }
         tx.focus("search", false);
         self.sync_window_height(tx);
     }
@@ -1997,7 +2028,7 @@ impl Launcher {
         }
     }
 
-    fn run_clipboard_content_insertion(
+    pub(crate) fn run_clipboard_content_insertion(
         &mut self,
         content: &ClipboardContent,
         target: Option<InsertionTarget>,
@@ -3739,7 +3770,17 @@ impl Launcher {
 
     pub(crate) fn execute_root_command(&mut self, command: &Command, tx: &mut Tx) {
         if command.id.namespace() == crate::file_search::NAMESPACE {
-            self.open_indexed_file(command, false);
+            if let Some(file) = self.indexed_file(&command.id).cloned() {
+                use ansa_core::action_panel::ActionId;
+                let action = if self.is_direct_file(&command.id) {
+                    ActionId::OpenFileLocation
+                } else if file.kind == ansa_file_search::FileKind::Directory {
+                    ActionId::BrowseFileFolder
+                } else {
+                    ActionId::OpenFile
+                };
+                self.run_file_action(file, action, tx);
+            }
             return;
         }
         if command.id.namespace() == ansa_extensions::EXTENSION_NAMESPACE {
@@ -3845,6 +3886,28 @@ impl Launcher {
                     Err(error) => self.status = format!("{title}: {error}"),
                 }
             }
+            CommandKind::FileQuicklink { path, reveal } => {
+                use ansa_quicklinks::{OpenPolicy, OpenRequest, Opener};
+                let request = OpenRequest {
+                    target: path.clone(),
+                    opener: if *reveal {
+                        Opener::FileManager
+                    } else {
+                        Opener::DefaultApp
+                    },
+                };
+                match ansa_platform_api::execute_open_request(
+                    &request,
+                    OpenPolicy::with_local_paths(),
+                ) {
+                    Ok(()) => {
+                        self.record_use(&command.id);
+                        self.status = format!("Opened {}", command.title);
+                        self.dismiss(true);
+                    }
+                    Err(error) => self.status = format!("{}: {error}", command.title),
+                }
+            }
             CommandKind::Builtin(builtin) => {
                 use ansa_domain::BuiltinCommand::*;
                 match builtin {
@@ -3874,6 +3937,24 @@ impl Launcher {
                 if command.id.as_str() == crate::daily::DISK_USAGE_COMMAND_ID {
                     self.enter_feature(FeatureKind::DiskUsage, "", tx);
                     self.record_use(&command.id);
+                    return;
+                }
+                if command.id.as_str() == crate::daily::FILES_COMMAND_ID {
+                    self.enter_feature(FeatureKind::Files, "", tx);
+                    self.record_use(&command.id);
+                    return;
+                }
+                if command.id.as_str() == crate::daily::DICTATION_COMMAND_ID {
+                    self.dictation_start_manual(tx);
+                    self.record_use(&command.id);
+                    return;
+                }
+                if command.id.as_str() == crate::daily::DICTATION_SETTINGS_COMMAND_ID {
+                    self.settings.section = crate::settings::DICTATION_SECTION_INDEX;
+                    self.settings.extension = None;
+                    self.settings.selected_command = None;
+                    self.show_settings(tx);
+                    self.dictation_refresh_backend();
                     return;
                 }
                 if command.id.as_str() == ansa_alpha::CLIPBOARD_MANAGE_COMMAND_ID {

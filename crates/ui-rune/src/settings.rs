@@ -13,8 +13,10 @@ use crate::views::settings::settings_view;
 
 pub(crate) const EXTENSIONS_SECTION_INDEX: usize = 9;
 pub(crate) const FILE_SEARCH_SECTION_INDEX: usize = 14;
+pub(crate) const DICTATION_SECTION_INDEX: usize = 15;
+pub(crate) const MODELS_SECTION_INDEX: usize = 16;
 
-pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 15] = [
+pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 17] = [
     ("General", "general"),
     ("Clipboard", "clipboard"),
     ("Appearance", "appearance"),
@@ -30,6 +32,8 @@ pub(crate) const SETTINGS_SECTIONS: [(&str, &str); 15] = [
     ("Scripts", "scripts"),
     ("Camera", "camera"),
     ("File Search", "file-search"),
+    ("Dictation", "dictation"),
+    ("Models", "models"),
 ];
 
 pub(crate) const SETTINGS_WINDOW_WIDTH: f32 = 1024.0;
@@ -482,6 +486,21 @@ impl Launcher {
             ShortcutKind::ClipboardSequential => {
                 self.local.clipboard_settings.sequential_shortcut = canonical;
             }
+            ShortcutKind::DictationHold => {
+                self.dictation.settings.hold_shortcut = canonical;
+                let cfg = self.dictation.hotkey_config();
+                let _ = self.hotkeys.apply_dictation(&cfg);
+            }
+            ShortcutKind::DictationToggle => {
+                self.dictation.settings.toggle_shortcut = canonical;
+                let cfg = self.dictation.hotkey_config();
+                let _ = self.hotkeys.apply_dictation(&cfg);
+            }
+            ShortcutKind::DictationCancel => {
+                self.dictation.settings.cancel_shortcut = canonical;
+                let cfg = self.dictation.hotkey_config();
+                let _ = self.hotkeys.apply_dictation(&cfg);
+            }
             ShortcutKind::Summon => {
                 if let Some(settings) = self.persisted_settings.as_mut() {
                     settings.hotkey = canonical;
@@ -546,25 +565,15 @@ impl HotkeyEditor {
 
 pub(crate) fn shortcut_status_label(launcher: &Launcher, kind: ShortcutKind) -> String {
     let label = launcher.hotkeys.label(kind);
-    let status = match kind {
-        ShortcutKind::Summon => launcher
-            .hotkeys
-            .primary
-            .as_ref()
-            .map(|registration| registration.status()),
-        ShortcutKind::ClipboardHistory => launcher
-            .hotkeys
-            .history
-            .as_ref()
-            .map(|registration| registration.status()),
-        ShortcutKind::ClipboardSequential => launcher
-            .hotkeys
-            .sequential
-            .as_ref()
-            .map(|registration| registration.status()),
-    };
+    let status = launcher.hotkeys.status(kind);
+    if let Some(error) = launcher.hotkeys.shortcut_error(kind) {
+        return format!("{label} ({error})");
+    }
     match status {
         Some(HotkeyStatus::Registered) => label,
+        Some(HotkeyStatus::Suspended) if kind.is_dictation() => {
+            format!("{label} (off)")
+        }
         Some(HotkeyStatus::Suspended) => format!("{label} (suspended)"),
         Some(HotkeyStatus::Degraded(reason)) | Some(HotkeyStatus::Unsupported(reason)) => {
             format!("{label} ({reason})")

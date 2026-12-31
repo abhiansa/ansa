@@ -37,6 +37,8 @@
 	<string>12.0</string>
 	<key>NSCameraUsageDescription</key>
 	<string>ansa uses your camera to preview and take photos.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ansa uses your microphone to transcribe dictation on this device.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

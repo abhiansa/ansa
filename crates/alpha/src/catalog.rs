@@ -247,25 +247,30 @@ impl CatalogComposition {
     pub fn launchable_quicklinks(&self) -> usize {
         self.commands
             .iter()
-            .filter(|command| matches!(command.kind, CommandKind::Quicklink { .. }))
+            .filter(|command| {
+                matches!(
+                    command.kind,
+                    CommandKind::Quicklink { .. } | CommandKind::FileQuicklink { .. }
+                )
+            })
             .count()
     }
 }
 
 /// Builds the alpha catalog: built-ins, discovered applications (including
 /// packaged and broken entries), and every enabled quicklink that resolves to a
-/// directly launchable HTTP(S) target.
+/// directly launchable HTTP(S) URL or absolute local path.
 ///
 /// Quicklinks are resolved through the public preview/target policy with their
 /// declared defaults. A quicklink is emitted only when:
 ///
 /// * it declares no required arguments;
-/// * its opener is [`Opener::Browser`] or [`Opener::DefaultApp`];
-/// * preview succeeds and the resolved target kind is [`TargetKind::WebUrl`];
+/// * its opener is Browser, Default App, or File Manager;
+/// * preview succeeds under the local-path policy;
 /// * the opener is available to a static [`StaticOpenerProbe`];
 /// * the resolved target still contains no `{`/`}` placeholder.
 ///
-/// Required-argument, local-path, FileManager, unsafe and unresolvable
+/// Required-argument, unsafe and unresolvable
 /// quicklinks are omitted and reported in [`CatalogComposition::skipped_quicklinks`].
 /// The raw `template().source()` is never used as a launch target.
 ///
@@ -350,7 +355,10 @@ pub fn compose_catalog(
             continue;
         }
 
-        if !matches!(link.opener(), Opener::Browser | Opener::DefaultApp) {
+        if !matches!(
+            link.opener(),
+            Opener::Browser | Opener::DefaultApp | Opener::FileManager
+        ) {
             skipped_quicklinks.push(SkippedQuicklink {
                 id,
                 title,
@@ -376,17 +384,6 @@ pub fn compose_catalog(
                 }
             };
 
-        if preview.target_kind() != TargetKind::WebUrl {
-            skipped_quicklinks.push(SkippedQuicklink {
-                id,
-                title,
-                reason: QuicklinkSkipReason::NotWebTarget {
-                    target_kind: preview.target_kind().label(),
-                },
-            });
-            continue;
-        }
-
         let availability = probe.probe(preview.opener());
         if !availability.is_available() {
             let reason = match availability {
@@ -402,7 +399,9 @@ pub fn compose_catalog(
         }
 
         let target = preview.target();
-        if target.trim().is_empty() || target.contains('{') || target.contains('}') {
+        if preview.target_kind() == TargetKind::WebUrl
+            && (target.trim().is_empty() || target.contains(['{', '}']))
+        {
             skipped_quicklinks.push(SkippedQuicklink {
                 id,
                 title,
@@ -419,19 +418,22 @@ pub fn compose_catalog(
         })?;
         let mut keywords = vec!["quicklink".to_owned(), "link".to_owned()];
         keywords.extend(link.tags().iter().cloned());
-        let mut command = Command::new(
-            command_id,
-            link.title(),
-            CommandKind::Quicklink {
+        let kind = match preview.target_kind() {
+            TargetKind::WebUrl => CommandKind::Quicklink {
                 url: target.to_owned(),
             },
-        )
-        .with_subtitle(if link.alias().is_some() {
-            "Quicklink · alias available"
-        } else {
-            "Quicklink"
-        })
-        .with_keywords(keywords);
+            TargetKind::LocalPath => CommandKind::FileQuicklink {
+                path: target.to_owned(),
+                reveal: preview.opener() == Opener::FileManager,
+            },
+        };
+        let mut command = Command::new(command_id, link.title(), kind)
+            .with_subtitle(if link.alias().is_some() {
+                "Quicklink · alias available"
+            } else {
+                "Quicklink"
+            })
+            .with_keywords(keywords);
         if let Some(alias) = link.alias() {
             command = command.with_alias(alias);
         }

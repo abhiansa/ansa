@@ -249,6 +249,8 @@ pub enum CommandKind {
     Application { path: String },
     /// Open a URL through the host's preferred opener.
     Quicklink { url: String },
+    /// Open an absolute path or reveal it in the system file manager.
+    FileQuicklink { path: String, reveal: bool },
     /// Run a reviewed first-party behavior.
     Builtin(BuiltinCommand),
     /// Run a first-party local feature command.
@@ -268,7 +270,7 @@ impl CommandKind {
     pub fn label(&self) -> &'static str {
         match self {
             Self::Application { .. } => "Application",
-            Self::Quicklink { .. } => "Quicklink",
+            Self::Quicklink { .. } | Self::FileQuicklink { .. } => "Quicklink",
             Self::Builtin(_) => "Built-in",
             Self::Feature { namespace } => match namespace.as_str() {
                 "clipboard" => "Clipboard",
@@ -283,7 +285,7 @@ impl CommandKind {
     /// The concrete target, when this kind has one.
     pub fn target(&self) -> Option<&str> {
         match self {
-            Self::Application { path } => Some(path),
+            Self::Application { path } | Self::FileQuicklink { path, .. } => Some(path),
             Self::Quicklink { url } => Some(url),
             Self::Builtin(_) | Self::Feature { .. } => None,
         }

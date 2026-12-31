@@ -244,11 +244,12 @@ fn affects_paths(kind: EventKind) -> bool {
         EventKind::Any
             | EventKind::Create(_)
             | EventKind::Remove(_)
-            | EventKind::Modify(ModifyKind::Name(_))
+            | EventKind::Modify(ModifyKind::Any | ModifyKind::Name(_) | ModifyKind::Data(_))
             | EventKind::Modify(ModifyKind::Metadata(
-                MetadataKind::Permissions | MetadataKind::Ownership
+                MetadataKind::Any
+                    | MetadataKind::WriteTime
+                    | MetadataKind::Permissions
+                    | MetadataKind::Ownership
             ))
     )
-    // Native backends may report generic Modify for content writes; those do
-    // not invalidate a name index. Ambiguous metadata is covered by rescans.
 }

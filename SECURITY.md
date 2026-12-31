@@ -1,9 +1,9 @@
 # Security policy
 
-Ansa is an alpha desktop launcher that runs with your normal user privileges. It
-is not a sandbox, it has not had an external security audit, and the binaries are
-not code-signed. Treat it as software you are evaluating, not as a security
-boundary for secrets.
+Ansa is a desktop launcher in active development that runs with your normal user
+privileges on Windows, macOS and Linux. It is not a sandbox, it has not had an
+external security audit, and the binaries are not code-signed. Treat it as
+software you are evaluating, not as a security boundary for secrets.
 
 ## Reporting a vulnerability
 
@@ -14,7 +14,7 @@ Use GitHub's private vulnerability reporting for this repository:
 1. Open <https://github.com/useansa/ansa/security/advisories/new>.
 2. Describe the issue and its impact.
 3. Include a minimal reproduction: version (`About Ansa` or the artifact name),
-   Windows version, and the steps that trigger it.
+   platform and OS version/build, and the steps that trigger it.
 
 That advisory is the only private channel that exists today. There is no
 dedicated security e-mail address, no PGP key and no bug bounty. If the advisory
@@ -38,13 +38,13 @@ You will be credited in the advisory unless you ask not to be.
 
 ## Supported versions
 
-Only the newest prerelease receives fixes. There are no long-term support
-branches, and there is no auto-update, so a fix only reaches you when you
-download the next build.
+Only the newest build receives fixes. There are no long-term support branches,
+and there is no auto-update, so a fix only reaches you when you download the
+next build.
 
-| Version | Supported |
+| Build | Supported |
 |---|---|
-| `0.1.0-alpha.1` | yes, while it is the newest prerelease |
+| newest build | yes |
 | anything older | no |
 
 ## Known limitations that are not vulnerabilities
@@ -59,8 +59,9 @@ These are documented, deliberate states, not reports to file:
   and is not sandboxed. Ansa does not ship a script runtime the user did not
   write.
 - **Snippets and quicklink records are unencrypted.** They must not hold secrets.
-- **The binary is unsigned.** SmartScreen may warn. That is a distribution
-  property, not a vulnerability.
+- **The binary is unsigned.** Platform security prompts may warn, such as
+  SmartScreen on Windows or Gatekeeper on macOS. That is a distribution property,
+  not a vulnerability.
 - **Link preview performs an outbound request** to the host of a copied or
   selected link, under the bounds in [PRIVACY.md](PRIVACY.md). DNS rebinding and
   a hostile origin remain residual risks; there is no per-site opt-out yet.
@@ -117,9 +118,11 @@ The full engineering list is maintained with the release records.
 
 ## Security properties the code does try to hold
 
-- **Never build a shell command from metadata.** Application launch passes one
-  validated `.lnk`/`.exe` path, or a validated `shell:AppsFolder\<AUMID>`, to the
-  shell. Quicklinks resolve inert target data and never invoke a shell; unknown
+- **Never build a shell command from metadata.** On Windows, application launch
+  passes one validated `.lnk`/`.exe` path, or a validated
+  `shell:AppsFolder\<AUMID>`, to the shell; macOS and Linux launch through their
+  native application paths. Quicklinks resolve inert target data and never
+  invoke a shell; unknown
   and executable extensions are denied for the `DefaultApp` opener. Extension
   manifests are bounded JSON parsed with unknown fields denied; Homebrew
   arguments are validated and passed as a direct argv vector to the supervised
@@ -165,10 +168,11 @@ The full engineering list is maintained with the release records.
   published with SHA-256 checksums. Verify before running:
 
   ```powershell
-  Get-FileHash .\ANSA-Setup-0.1.0-alpha.1-x64.exe -Algorithm SHA256
+  Get-FileHash .\ANSA-Setup-*.exe -Algorithm SHA256
   ```
 
-  Compare the value with `SHA256SUMS.txt` in the same release.
+  On macOS and Linux, use `shasum -a 256` or `sha256sum`. Compare the value with
+  `SHA256SUMS.txt` in the same release.
 - No code signing certificate exists yet, so there is no signature to verify.
 
 ## Changes to this policy

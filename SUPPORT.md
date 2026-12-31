@@ -21,20 +21,25 @@ searchable for the next person.
 ## Before opening an issue
 
 1. Check the *Status* section of [README.md](README.md). Many surprises
-   (packaged-app switching, accessibility, no auto-update, unsigned binaries,
-   missing quicklink authoring) are documented gaps rather than new bugs.
+   (accessibility, no auto-update, unsigned builds, platform-specific gaps) are
+   documented gaps rather than new bugs.
 2. Search the existing issues, open and closed.
 3. Reproduce once more and note the exact steps.
 
 ## What to include in a bug report
 
-- Ansa version — `About Ansa`, or the installer filename
-  (`ANSA-Setup-0.1.0-alpha.1-x64.exe`).
-- Windows version and build (`winver`), display scaling, and whether the window
-  is compact or expanded.
+- Ansa version — from `About Ansa`, or the installer/package filename if you
+  built or installed one.
+- Your platform and OS version (for example Windows `winver`, macOS `sw_vers`,
+  or your Linux distribution, desktop environment and X11/Wayland session),
+  display scaling, and whether the window is compact or expanded.
 - What you did, what you expected, what happened.
-- The relevant lines from `%LOCALAPPDATA%\Ansa\alpha\logs\desktop.log`, if the
-  status line showed a failure.
+- The relevant lines from `logs/desktop.log` in your Ansa data directory:
+  `%LOCALAPPDATA%\Ansa\alpha\logs\desktop.log` on Windows,
+  `~/Library/Application Support/Ansa/alpha/logs/desktop.log` on macOS, or
+  `$XDG_DATA_HOME/Ansa/alpha/logs/desktop.log`
+  (`~/.local/share/Ansa/alpha/logs/desktop.log`) on Linux — if the status line
+  showed a failure.
 
 ## What never to include
 
@@ -49,7 +54,7 @@ If a maintainer needs more, they will ask for a specific, redacted extract.
 In scope: installation problems, crashes, wrong or misleading behaviour, lost
 settings, documentation errors, feature requests against the roadmap.
 
-Out of scope: getting a third-party script to work, general Windows
+Out of scope: getting a third-party script to work, general operating-system
 troubleshooting, requests for paid features, and support for builds you modified
 yourself. Regression reports for older prereleases are accepted but only the
 newest prerelease receives fixes.

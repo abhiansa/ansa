@@ -240,6 +240,21 @@ pub(crate) fn is_link(meta: &Metadata) -> bool {
     }
 }
 
+pub(crate) fn is_cloud_file(meta: &Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        // OFFLINE, RECALL_ON_OPEN or RECALL_ON_DATA_ACCESS. Allow metadata
+        // for these regular leaves, never traversal into a reparse directory.
+        meta.is_file() && meta.file_attributes() & 0x0044_1000 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = meta;
+        false
+    }
+}
+
 pub(crate) fn same_volume(a: &Metadata, b: &Metadata) -> bool {
     #[cfg(unix)]
     {
@@ -268,7 +283,7 @@ pub(crate) fn checked_target(
     let mut volume = None;
     for path in ancestors.into_iter().rev() {
         let meta = fs::symlink_metadata(path)?;
-        if is_link(&meta)
+        if (is_link(&meta) && !(path == target && path != root && is_cloud_file(&meta)))
             || ((path == root || path != target) && !meta.is_dir())
             || volume
                 .as_ref()

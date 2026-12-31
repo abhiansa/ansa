@@ -1,8 +1,9 @@
 //! Keyline Icons interface glyphs rendered by Rune in the element's colour.
 //!
 //! Every role has a rounded stroke glyph for inline use and a matching rounded
-//! filled glyph for the colored command tiles in [`crate::icon_tile`]. The
-//! Open Camera aperture also has a Keyline two-tone glyph for its colored tile.
+//! filled glyph for the gradient command tiles in [`crate::icon_tile`]. The
+//! generic application and Open Camera glyphs also have Keyline two-tone
+//! variants for their tiles.
 
 use rune::Icon as RuneIcon;
 
@@ -13,6 +14,13 @@ macro_rules! glyphs {
         pub(crate) enum Icon { $($name),+ }
 
         impl Icon {
+            /// Number of roles, used to index per-glyph caches.
+            pub(crate) const COUNT: usize = [$(stringify!($name)),+].len();
+
+            pub(crate) const fn index(self) -> usize {
+                self as usize
+            }
+
             pub(crate) const fn rune(self) -> &'static RuneIcon {
                 match self { $(Self::$name => &$stroke),+ }
             }
@@ -21,9 +29,10 @@ macro_rules! glyphs {
                 match self { $(Self::$name => &$fill),+ }
             }
 
-            /// Two-tone Keyline variant where one exists for the colored tile.
+            /// Two-tone Keyline variant where one exists for the gradient tile.
             pub(crate) const fn two_tone_rune(self) -> Option<&'static RuneIcon> {
                 match self {
+                    Self::App => Some(&APP_TWO_TONE),
                     Self::Aperture => Some(&APERTURE_TWO_TONE),
                     _ => None,
                 }
@@ -41,6 +50,11 @@ macro_rules! glyphs {
 pub(crate) const APERTURE_TWO_TONE: RuneIcon = RuneIcon::svg(
     "aperture-two-tone",
     include_str!("../assets/icons/two-tone/aperture.svg"),
+);
+
+pub(crate) const APP_TWO_TONE: RuneIcon = RuneIcon::svg(
+    "app-two-tone",
+    include_str!("../assets/icons/two-tone/app.svg"),
 );
 
 pub(crate) const ARROW_RIGHT_LEFT_3: RuneIcon = RuneIcon::svg(
@@ -103,4 +117,6 @@ glyphs! {
     Folder => ("folder", FOLDER, FOLDER_FILL),
     Film => ("film", FILM, FILM_FILL),
     Music => ("music", MUSIC, MUSIC_FILL),
+    Microphone => ("microphone", MICROPHONE, MICROPHONE_FILL),
+    Lock => ("lock", LOCK, LOCK_FILL),
 }

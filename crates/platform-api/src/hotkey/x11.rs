@@ -68,7 +68,10 @@ impl Registration {
                             Ok(Some(Event::KeyRelease(event)))
                                 if event.detail == keycode && event.response_type & 0x80 == 0 =>
                             {
-                                down = false;
+                                if down {
+                                    down = false;
+                                    delivery.call_release();
+                                }
                             }
                             Ok(Some(Event::MappingNotify(event)))
                                 if event.request != Mapping::POINTER =>
@@ -97,6 +100,7 @@ impl Registration {
                         {
                             down = false;
                             last_press = None;
+                            delivery.call_release();
                         }
                         continue;
                     }

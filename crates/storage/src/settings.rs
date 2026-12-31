@@ -107,11 +107,35 @@ pub enum SettingKey {
     ClipboardExcludedApps,
     /// Whether local OCR is enabled for captured images/PDFs.
     ClipboardOcrEnabled,
+    /// Master switch for local dictation.
+    DictationEnabled,
+    /// Whether the hold-to-talk shortcut is active.
+    DictationHoldEnabled,
+    /// Whether the toggle dictation shortcut is active.
+    DictationToggleEnabled,
+    /// Hold-to-talk shortcut chord.
+    DictationHoldShortcut,
+    /// Toggle dictation shortcut chord.
+    DictationToggleShortcut,
+    /// Cancel recording shortcut chord.
+    DictationCancelShortcut,
+    /// Selected microphone id or `system-default`.
+    DictationMicrophone,
+    /// Selected local transcription model id or `none`.
+    DictationModel,
+    /// Whisper language code or `auto`.
+    DictationLanguage,
+    /// Delivery action after dictation: `copy` or `paste`.
+    DictationAction,
+    /// Whether local transcript history is saved.
+    DictationHistoryEnabled,
+    /// Days transcripts are kept when history is enabled.
+    DictationHistoryRetentionDays,
 }
 
 impl SettingKey {
     /// Every supported key, useful for diagnostics and tests.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 28] = [
         Self::Hotkey,
         Self::AliasPrefix,
         Self::Theme,
@@ -128,6 +152,18 @@ impl SettingKey {
         Self::ClipboardRetention,
         Self::ClipboardExcludedApps,
         Self::ClipboardOcrEnabled,
+        Self::DictationEnabled,
+        Self::DictationHoldEnabled,
+        Self::DictationToggleEnabled,
+        Self::DictationHoldShortcut,
+        Self::DictationToggleShortcut,
+        Self::DictationCancelShortcut,
+        Self::DictationMicrophone,
+        Self::DictationModel,
+        Self::DictationLanguage,
+        Self::DictationAction,
+        Self::DictationHistoryEnabled,
+        Self::DictationHistoryRetentionDays,
     ];
 
     /// Stable database key.
@@ -150,6 +186,18 @@ impl SettingKey {
             Self::ClipboardRetention => "clipboard_retention",
             Self::ClipboardExcludedApps => "clipboard_excluded_apps",
             Self::ClipboardOcrEnabled => "clipboard_ocr_enabled",
+            Self::DictationEnabled => "dictation_enabled",
+            Self::DictationHoldEnabled => "dictation_hold_enabled",
+            Self::DictationToggleEnabled => "dictation_toggle_enabled",
+            Self::DictationHoldShortcut => "dictation_hold_shortcut",
+            Self::DictationToggleShortcut => "dictation_toggle_shortcut",
+            Self::DictationCancelShortcut => "dictation_cancel_shortcut",
+            Self::DictationMicrophone => "dictation_microphone",
+            Self::DictationModel => "dictation_model",
+            Self::DictationLanguage => "dictation_language",
+            Self::DictationAction => "dictation_action",
+            Self::DictationHistoryEnabled => "dictation_history_enabled",
+            Self::DictationHistoryRetentionDays => "dictation_history_retention_days",
         }
     }
 
@@ -185,14 +233,26 @@ impl SettingKey {
             Self::Theme => SettingValue::Theme(Theme::System),
             Self::LaunchMode => SettingValue::LaunchMode(LaunchMode::Toggle),
             Self::MaximumResults => SettingValue::MaximumResults(50),
-            Self::ClipboardPaused | Self::ClipboardPrivate | Self::ClipboardOcrEnabled => {
-                SettingValue::Bool(false)
-            }
+            Self::ClipboardPaused
+            | Self::ClipboardPrivate
+            | Self::ClipboardOcrEnabled
+            | Self::DictationEnabled
+            | Self::DictationHoldEnabled
+            | Self::DictationToggleEnabled
+            | Self::DictationHistoryEnabled => SettingValue::Bool(false),
             Self::ClipboardEnabled => SettingValue::Bool(true),
             Self::ClipboardHistoryShortcut => SettingValue::Hotkey("Ctrl+Shift+V".to_owned()),
             Self::ClipboardSequentialShortcut => {
                 SettingValue::Hotkey("Ctrl+Shift+Alt+V".to_owned())
             }
+            Self::DictationHoldShortcut => SettingValue::Hotkey("Ctrl+Alt+H".to_owned()),
+            Self::DictationToggleShortcut => SettingValue::Hotkey("Ctrl+Alt+D".to_owned()),
+            Self::DictationCancelShortcut => SettingValue::Hotkey("Ctrl+Alt+Escape".to_owned()),
+            Self::DictationMicrophone => SettingValue::Text("system-default".to_owned()),
+            Self::DictationModel => SettingValue::Text("tinyasr-en-es-it-pt".to_owned()),
+            Self::DictationLanguage => SettingValue::Text("auto".to_owned()),
+            Self::DictationAction => SettingValue::Text("copy".to_owned()),
+            Self::DictationHistoryRetentionDays => SettingValue::Days(7),
             Self::ClipboardDefaultAction => {
                 SettingValue::ClipboardActivation(ClipboardActivationAction::Paste)
             }
@@ -211,9 +271,55 @@ impl SettingKey {
     pub fn validate_value(self, value: &SettingValue) -> Result<(), StorageError> {
         match (self, value) {
             (
-                Self::Hotkey | Self::ClipboardHistoryShortcut | Self::ClipboardSequentialShortcut,
+                Self::Hotkey
+                | Self::ClipboardHistoryShortcut
+                | Self::ClipboardSequentialShortcut
+                | Self::DictationHoldShortcut
+                | Self::DictationToggleShortcut
+                | Self::DictationCancelShortcut,
                 SettingValue::Hotkey(text),
             ) => validate_hotkey(text),
+            (Self::DictationMicrophone, SettingValue::Text(text)) => {
+                if text.trim().is_empty() || text.chars().count() > 256 {
+                    return Err(StorageError::InvalidSetting {
+                        key: self.as_str(),
+                        reason: "must be 1..=256 characters".to_owned(),
+                    });
+                }
+                if text.chars().any(char::is_control) {
+                    return Err(StorageError::InvalidSetting {
+                        key: self.as_str(),
+                        reason: "must not contain control characters".to_owned(),
+                    });
+                }
+                Ok(())
+            }
+            (Self::DictationModel, SettingValue::Text(text)) => {
+                validate_simple_token(self, text, 128)
+            }
+            (Self::DictationLanguage, SettingValue::Text(text)) => {
+                validate_simple_token(self, text, 16)
+            }
+            (Self::DictationAction, SettingValue::Text(text)) => {
+                if matches!(text.as_str(), "copy" | "paste") {
+                    Ok(())
+                } else {
+                    Err(StorageError::InvalidSetting {
+                        key: self.as_str(),
+                        reason: "must be `copy` or `paste`".to_owned(),
+                    })
+                }
+            }
+            (Self::DictationHistoryRetentionDays, SettingValue::Days(days)) => {
+                if (1..=365).contains(days) {
+                    Ok(())
+                } else {
+                    Err(StorageError::InvalidSetting {
+                        key: self.as_str(),
+                        reason: "must be between 1 and 365 days".to_owned(),
+                    })
+                }
+            }
             (Self::AliasPrefix, SettingValue::AliasPrefix(text)) => validate_alias(text),
             (Self::Theme, SettingValue::Theme(_)) => Ok(()),
             (Self::LaunchMode, SettingValue::LaunchMode(_)) => Ok(()),
@@ -221,7 +327,11 @@ impl SettingKey {
                 Self::ClipboardPaused
                 | Self::ClipboardPrivate
                 | Self::ClipboardEnabled
-                | Self::ClipboardOcrEnabled,
+                | Self::ClipboardOcrEnabled
+                | Self::DictationEnabled
+                | Self::DictationHoldEnabled
+                | Self::DictationToggleEnabled
+                | Self::DictationHistoryEnabled,
                 SettingValue::Bool(_),
             ) => Ok(()),
             (Self::LauncherPreferences, SettingValue::LauncherPreferences(_))
@@ -273,6 +383,10 @@ pub enum SettingValue {
     ClipboardRetention(RetentionPreset),
     /// Excluded clipboard applications.
     ClipboardExcludedApps(Vec<ExcludedApplication>),
+    /// Short bounded text preference (for example a microphone id).
+    Text(String),
+    /// Bounded day count preference.
+    Days(u32),
 }
 
 /// Result of reading a setting.
@@ -305,6 +419,21 @@ pub(crate) fn decode_value(key: SettingKey, json: &str) -> Result<SettingValue, 
     key.validate_value(&value)
         .map_err(|_| StorageError::InvalidStoredValue { key: key.as_str() })?;
     Ok(value)
+}
+
+fn validate_simple_token(key: SettingKey, text: &str, max_len: usize) -> Result<(), StorageError> {
+    if text.is_empty()
+        || text.len() > max_len
+        || !text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+    {
+        return Err(StorageError::InvalidSetting {
+            key: key.as_str(),
+            reason: format!("must be 1..={max_len} ASCII letters, digits, '_', '-' or '.'"),
+        });
+    }
+    Ok(())
 }
 
 fn validate_excluded_apps(apps: &[ExcludedApplication]) -> Result<(), StorageError> {

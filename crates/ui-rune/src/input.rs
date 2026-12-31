@@ -39,6 +39,43 @@ fn key_text_char(key: &Key) -> Option<char> {
 }
 
 pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if let Some(handled) = crate::views::files::menu_key(s, &ev.key, tx) {
+        return handled;
+    }
+    if s.files.browser.quick_look {
+        match &ev.key {
+            Key::Escape | Key::Enter => {
+                s.toggle_file_quick_look(tx);
+            }
+            Key::Text(text) if text == " " => {
+                s.toggle_file_quick_look(tx);
+            }
+            Key::Up => navigate(s, -1, tx),
+            Key::Down => navigate(s, 1, tx),
+            _ => {}
+        }
+        return true;
+    }
+    if s.files.browser.confirm_trash.is_some() {
+        match &ev.key {
+            Key::Escape => s.finish_file_trash(false, tx),
+            Key::Enter => s.finish_file_trash(s.files.browser.trash_confirm_focused, tx),
+            Key::Tab | Key::Left | Key::Right => {
+                let focused = &mut s.files.browser.trash_confirm_focused;
+                *focused = !*focused;
+                tx.focus(
+                    if *focused {
+                        "file-trash-confirm"
+                    } else {
+                        "file-trash-cancel"
+                    },
+                    false,
+                );
+            }
+            _ => {}
+        }
+        return true;
+    }
     if s.ai.quick.launcher_mode == crate::ai::LauncherAiMode::Chat {
         return crate::ai::ai_chat_on_key(s, ev, tx);
     }
@@ -216,6 +253,22 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
         return true;
     }
     let ctrl = ev.mods.ctrl || ev.mods.cmd;
+    if ctrl
+        && !ev.mods.shift
+        && !ev.mods.alt
+        && matches!(ev.key, Key::Enter)
+        && s.panel.is_none()
+        && let Some(file) = s.selected_file().cloned()
+        && !s.file_pin_is_unavailable(&file.path)
+    {
+        let action = if s.selected_file_is_direct() {
+            ActionId::OpenFileLocation
+        } else {
+            ActionId::RevealFile
+        };
+        s.run_file_action(file, action, tx);
+        return true;
+    }
     if ctrl {
         if let Some(lower) = key_text_char(&ev.key).map(|ch| ch.to_ascii_lowercase()) {
             if lower == ',' && !ev.mods.shift {
@@ -229,6 +282,22 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
             }
             if lower == 'k' && !ev.mods.shift {
                 toggle_actions(s, tx);
+                return true;
+            }
+            if lower == 'y' && !ev.mods.shift && s.panel.is_none() && s.toggle_file_quick_look(tx) {
+                return true;
+            }
+            if lower == 'p'
+                && s.panel.is_none()
+                && s.toggle_files_menu(
+                    if ev.mods.shift {
+                        crate::file_browser::BrowserMenu::Sort
+                    } else {
+                        crate::file_browser::BrowserMenu::Filters
+                    },
+                    tx,
+                )
+            {
                 return true;
             }
             if lower == 't' && ev.mods.shift {
@@ -462,6 +531,23 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
         if s.disk_pagination_key(&ev.key, tx) {
             return true;
         }
+        if s.active_feature_kind() == Some(FeatureKind::Files) {
+            if ((ev.mods.shift && matches!(ev.key, Key::Tab))
+                || (s.feature_edit.text.is_empty() && matches!(ev.key, Key::Backspace)))
+                && s.file_browser_up(tx)
+            {
+                return true;
+            }
+            if (s.feature_edit.text.is_empty()
+                || tx.focused().is_some_and(|key| key.starts_with("file-row-")))
+                && matches!(&ev.key, Key::Text(text) if text == " ")
+                && !ctrl
+                && !ev.mods.alt
+                && s.toggle_file_quick_look(tx)
+            {
+                return true;
+            }
+        }
         match &ev.key {
             Key::Escape => {
                 if s.active_feature_kind() == Some(FeatureKind::Camera) {
@@ -489,22 +575,38 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                 return true;
             }
             Key::Down => {
-                s.feature_navigate(1);
-                return true;
-            }
-            Key::Up => {
-                s.feature_navigate(-1);
-                return true;
-            }
-            Key::PageDown => {
-                for _ in 0..8 {
+                if s.active_feature_kind() == Some(FeatureKind::Files) {
+                    navigate(s, 1, tx);
+                } else {
                     s.feature_navigate(1);
                 }
                 return true;
             }
-            Key::PageUp => {
-                for _ in 0..8 {
+            Key::Up => {
+                if s.active_feature_kind() == Some(FeatureKind::Files) {
+                    navigate(s, -1, tx);
+                } else {
                     s.feature_navigate(-1);
+                }
+                return true;
+            }
+            Key::PageDown => {
+                if s.active_feature_kind() == Some(FeatureKind::Files) {
+                    s.file_page(1, tx);
+                } else {
+                    for _ in 0..8 {
+                        s.feature_navigate(1);
+                    }
+                }
+                return true;
+            }
+            Key::PageUp => {
+                if s.active_feature_kind() == Some(FeatureKind::Files) {
+                    s.file_page(-1, tx);
+                } else {
+                    for _ in 0..8 {
+                        s.feature_navigate(-1);
+                    }
                 }
                 return true;
             }
@@ -519,6 +621,20 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
                     Some(FeatureKind::Extensions) => s.activate_extension(tx),
                     Some(FeatureKind::Camera) => s.camera_take_photo(tx),
                     Some(FeatureKind::DiskUsage) => s.activate_disk_row(tx),
+                    Some(FeatureKind::Files) => {
+                        if let Some(key) = tx.focused() {
+                            if key.starts_with("files-") {
+                                return false;
+                            }
+                            if let Some(index) = key
+                                .strip_prefix("file-row-")
+                                .and_then(|value| value.parse().ok())
+                            {
+                                s.select_feature_row(index);
+                            }
+                        }
+                        s.activate_file_row(tx);
+                    }
                     None => {}
                 }
                 return true;
@@ -549,6 +665,13 @@ pub(crate) fn key_capture(s: &mut Launcher, ev: &KeyEvent, tx: &mut Tx) -> bool 
             } else {
                 s.dismiss(true);
             }
+            true
+        }
+        Key::Text(text)
+            if text == " "
+                && tx.focused().is_some_and(|key| key.starts_with("result-"))
+                && s.toggle_file_quick_look(tx) =>
+        {
             true
         }
         Key::Tab
@@ -662,6 +785,9 @@ fn reveal_feature_selection(s: &Launcher, tx: &mut Tx) {
         },
         Some(crate::features::FeatureMode::Camera(_)) => None,
         Some(crate::features::FeatureMode::DiskUsage(_)) => None,
+        Some(crate::features::FeatureMode::Files(mode)) => {
+            Some(format!("file-row-{}", mode.selected))
+        }
         None => None,
     };
     if let Some(key) = key {
@@ -740,6 +866,7 @@ fn navigate(s: &mut Launcher, delta: i32, tx: &mut Tx) {
         s.engine.select_index(next as usize);
         tx.scroll_into_view_in("list", format!("result-{next}"));
     }
+    s.refresh_file_preview();
 }
 
 fn navigate_edge(s: &mut Launcher, first: bool, tx: &mut Tx) {
@@ -825,6 +952,7 @@ pub(crate) fn activate(s: &mut Launcher, tx: &mut Tx) {
             Some(FeatureKind::Extensions) => s.activate_extension(tx),
             Some(FeatureKind::Camera) => s.camera_take_photo(tx),
             Some(FeatureKind::DiskUsage) => s.activate_disk_row(tx),
+            Some(FeatureKind::Files) => s.activate_file_row(tx),
             None => {}
         }
         return;
@@ -861,6 +989,10 @@ fn copy_target(s: &mut Launcher, tx: &mut Tx) {
         s.copy_root_lookup();
         return;
     }
+    if let Some(file) = s.selected_file().cloned() {
+        s.run_file_action(file, ActionId::CopyFilePath, tx);
+        return;
+    }
     if calculator_target(s) {
         s.calculator_action(ActionId::CopyTarget, tx);
         return;
@@ -874,31 +1006,16 @@ fn copy_target(s: &mut Launcher, tx: &mut Tx) {
         return;
     };
     if command.id.namespace() == crate::file_search::NAMESPACE {
-        copy_indexed_path(s, &command);
         return;
     }
     let text = match &command.kind {
         ansa_domain::CommandKind::Application { path } => path.clone(),
         ansa_domain::CommandKind::Quicklink { url } => url.clone(),
+        ansa_domain::CommandKind::FileQuicklink { path, .. } => path.clone(),
         _ => command.title.clone(),
     };
     match s.copy_text(&text) {
         Ok(()) => s.status = format!("Copied {}", command.title),
-        Err(error) => s.status = format!("Copy failed: {error}"),
-    }
-}
-
-fn copy_indexed_path(s: &mut Launcher, command: &ansa_domain::Command) {
-    let Some(file) = s.indexed_file(&command.id) else {
-        return;
-    };
-    if file.path.to_str().is_none() {
-        s.status = "This path cannot be copied as Unicode text.".into();
-        return;
-    }
-    let path = crate::file_search::display_path(&file.path);
-    match s.copy_text(&path) {
-        Ok(()) => s.status = "Copied path".to_owned(),
         Err(error) => s.status = format!("Copy failed: {error}"),
     }
 }
@@ -1247,6 +1364,11 @@ fn feature_action_entries(s: &Launcher) -> Option<(PanelTarget, Vec<ActionEntry>
             }
         }
         FeatureKind::DiskUsage => return None,
+        FeatureKind::Files => {
+            let file = s.selected_file()?;
+            target_id = crate::file_search::file_id(&file.path);
+            entries = s.file_actions(file);
+        }
     }
     if entries.is_empty() {
         return None;
@@ -1283,7 +1405,7 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
         tx.focus("action-search", false);
         return;
     }
-    if s.emoji.is_some() {
+    if s.emoji.is_some() || s.active_feature_kind() == Some(FeatureKind::Files) {
         return;
     }
     let query = s.query.text.clone();
@@ -1328,28 +1450,21 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
         s.status = "Nothing selected".to_owned();
         return;
     };
-    if s.indexed_file(&command.id).is_some() {
-        let reveal = if cfg!(target_os = "macos") {
-            "Show in Finder"
-        } else if cfg!(windows) {
-            "Show in File Explorer"
-        } else {
-            "Show in File Manager"
-        };
+    if let Some(file) = s.indexed_file(&command.id) {
         s.panel = Some(open_action_panel(
             PanelTarget::Command {
                 id: command.id,
                 token: s.engine.query_token(),
             },
-            vec![
-                ActionEntry::new(ActionId::Primary, "Open"),
-                ActionEntry::new(ActionId::RevealFile, reveal),
-                ActionEntry::new(ActionId::CopyTarget, "Copy Path"),
-            ],
+            s.file_actions(file),
         ));
         s.action_edit = rune::TextEdit::new("");
         s.action_edit.focused = true;
         tx.focus("action-search", false);
+        return;
+    }
+    if command.id.namespace() == crate::file_search::NAMESPACE {
+        s.resume_file_search();
         return;
     }
     let mut entries = vec![
@@ -1449,7 +1564,10 @@ pub(crate) fn toggle_actions(s: &mut Launcher, tx: &mut Tx) {
             ActionId::ConfigureCommand,
             "Configure Extension…",
         ));
-    } else if matches!(command.kind, ansa_domain::CommandKind::Quicklink { .. }) {
+    } else if matches!(
+        command.kind,
+        ansa_domain::CommandKind::Quicklink { .. } | ansa_domain::CommandKind::FileQuicklink { .. }
+    ) {
         entries.push(ActionEntry::new(
             ActionId::ConfigureCommand,
             "Configure Command…",
@@ -1781,10 +1899,25 @@ fn dispatch_action(s: &mut Launcher, action: Option<ActionId>, target: PanelTarg
                 _ => copy_target(s, tx),
             }
         }
-        Some(ActionId::RevealFile) => {
+        Some(
+            action @ (ActionId::OpenFile
+            | ActionId::OpenFileLocation
+            | ActionId::ShowFileDetails
+            | ActionId::QuickLookFile
+            | ActionId::CopyFileName
+            | ActionId::SaveFileQuicklink
+            | ActionId::RevealFile
+            | ActionId::BrowseFileFolder
+            | ActionId::CopyFilePath
+            | ActionId::ToggleFilePin
+            | ActionId::ShareFile
+            | ActionId::PasteAsFile
+            | ActionId::TrashFile),
+        ) => {
             s.panel = None;
-            if let Some(command) = s.engine.selected().cloned() {
-                s.open_indexed_file(&command, true);
+            focus_feature_or_search(s, tx);
+            if let Some(file) = s.selected_file().cloned() {
+                s.run_file_action(file, action, tx);
             }
         }
         Some(ActionId::CopyDeeplink) => {
