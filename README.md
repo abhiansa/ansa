@@ -1,10 +1,10 @@
 <div align="center">
 
-<a href="https://github.com/useansa/ansa"><img width="100%" alt="Ansa: your shortcut to everything. Built open. One shortcut, no account, no telemetry." src="assets/readme/github-hero.png" /></a>
+<a href="https://github.com/useansa/ansa"><img width="100%" alt="Ansa: your shortcut to everything. Built open. One shortcut, no account, no telemetry." src="assets/readme/github-hero-2.png" /></a>
 
-### Ansa
+### ansa
 
-Your shortcut to everything. Built open.
+an open-source, fast, cross-platform launcher. built for productivity.
 
 **Try it:** [**Build from source**](#build-and-run) &nbsp;&bull;&nbsp; [**Roadmap**](ROADMAP.md)
 
