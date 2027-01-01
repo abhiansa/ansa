@@ -15,15 +15,14 @@ use crate::home::PreferenceControl;
 use crate::hotkeys::ShortcutKind;
 use crate::icon_tile::glyph_tile;
 use crate::icons::Icon;
+use crate::liquid_glass;
 use crate::platform_ui;
 use crate::root_lookup::{Feature, Provider, StockProvider};
 use crate::settings::{
     EXTENSIONS_SECTION_INDEX, HotkeyEditor, SETTINGS_SECTIONS, SETTINGS_TITLEBAR_HEIGHT,
     section_controls, shortcut_status_label,
 };
-use crate::theme::{
-    CARD_RADIUS, CHIP_RADIUS, CLEAR, CONTROL_RADIUS, CORNER_RADIUS, KEYCAP_RADIUS, Theme,
-};
+use crate::theme::{CARD_RADIUS, CLEAR, CONTROL_RADIUS, CORNER_RADIUS, KEYCAP_RADIUS, Theme};
 
 fn sans(size: f32, weight: f32) -> TextStyle {
     TextStyle::new(size, weight)
@@ -47,18 +46,20 @@ fn lookup_key_field(s: &Launcher, provider: Provider, t: &Theme) -> El {
         .color(t.text)
         .on_secret_edit(move |s: &mut Launcher| s.root_lookup.key_edit_mut(provider));
     let button = |value, remove| {
-        row()
+        let button = row()
             .key(format!("root-key-{}-{value}", provider.label()))
             .role("button")
             .label(format!("{value} {label}"))
             .focusable(true)
             .hit()
-            .cursor(Cursor::Pointer)
-            .padding(8.0)
-            .radius(CONTROL_RADIUS)
-            .hover(t.hover)
-            .child(text(value).font(sans(12.0, 550.0)).color(t.text))
+            .h(30.0)
+            .px(12.0)
+            .center()
+            .radius(15.0)
+            .cursor(Cursor::Pointer);
+        liquid_glass::button(button, t, false)
             .on_press(move |s: &mut Launcher, _: &mut Tx| s.save_root_lookup_key(provider, remove))
+            .child(text(value).font(sans(12.0, 550.0)).color(t.text))
     };
     col()
         .w_full()
@@ -316,11 +317,11 @@ where
         .focusable(true)
         .hit()
         .h(28.0)
-        .pl(8.0)
+        .pl(10.0)
+        .pr(8.0)
         .gap(8.0)
         .items_center()
-        .radius(6.0)
-        .hover(t.hover)
+        .radius(14.0)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(
@@ -331,6 +332,7 @@ where
                 .max_w(260.0),
         )
         .child(icon(Icon::Right.rune(), 14.0).color(t.faint));
+    let action = liquid_glass::button(action, t, false);
     row()
         .w_full()
         .gap(10.0)
@@ -351,26 +353,25 @@ type SegmentOption = (&'static str, bool, fn(&mut Launcher, &mut Tx));
 pub(super) fn segmented(label: &str, detail: &str, options: [SegmentOption; 2], t: &Theme) -> El {
     let mut control = row().gap(4.0);
     for (name, active, action) in options {
+        let button = row()
+            .key(name)
+            .role("button")
+            .label(name)
+            .focusable(true)
+            .hit()
+            .h(28.0)
+            .px(13.0)
+            .center()
+            .radius(14.0)
+            .cursor(Cursor::Pointer)
+            .on_press(move |s: &mut Launcher, tx: &mut Tx| action(s, tx));
+        let button = liquid_glass::button(button, t, active);
         control = control.child(
-            row()
-                .fill(if active { t.accent } else { CLEAR })
-                .key(name)
-                .role("button")
-                .label(name)
-                .focusable(true)
-                .hit()
-                .h(28.0)
-                .px(12.0)
-                .center()
-                .radius(8.0)
-                .hover(if active { t.accent_strong } else { t.hover })
-                .cursor(Cursor::Pointer)
-                .on_press(move |s: &mut Launcher, tx: &mut Tx| action(s, tx))
-                .child(text(name).font(sans(12.0, 550.0)).color(if active {
-                    t.on_accent
-                } else {
-                    t.text
-                })),
+            button.child(text(name).font(sans(12.0, 550.0)).color(if active {
+                t.on_accent
+            } else {
+                t.text
+            })),
         );
     }
     row()
@@ -661,10 +662,10 @@ pub(crate) fn settings_view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         root.system_material_with(
             rune::SystemMaterial::Glass,
             rune::MaterialParams::new()
-                .saturation(1.08)
+                .saturation(1.25)
                 .tint(t.background)
-                .tint_opacity(if t.dark { 0.62 } else { 0.10 })
-                .luminosity_opacity(0.58),
+                .tint_opacity(if t.dark { 0.62 } else { 0.05 })
+                .luminosity_opacity(if t.dark { 0.58 } else { 0.36 }),
         )
     } else {
         root
@@ -1803,19 +1804,18 @@ pub(super) fn action_button_local<F>(
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .hit()
         .h(30.0)
-        .px(12.0)
+        .px(13.0)
         .center()
-        .radius(9.0)
-        .fill(if primary { t.accent_fill() } else { t.tile })
-        .hover(if primary { t.accent_strong } else { t.hover })
-        .cursor(Cursor::Pointer)
+        .radius(15.0)
+        .cursor(Cursor::Pointer);
+    liquid_glass::button(button, t, primary)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(
             text(label.to_owned())
@@ -2081,12 +2081,11 @@ pub(super) fn shortcut_setting_row(s: &Launcher, kind: ShortcutKind, t: &Theme) 
         .hit()
         .size(32.0, 32.0)
         .center()
-        .radius(CONTROL_RADIUS)
-        .fill(t.field)
-        .hover(t.hover)
+        .radius(16.0)
         .cursor(Cursor::Pointer)
         .on_press(move |s: &mut Launcher, _tx: &mut Tx| s.reset_hotkey(kind))
         .child(icon(Icon::Refresh.rune(), 15.0).color(t.text));
+    let reset = liquid_glass::button(reset, t, false);
     let controls = row()
         .key(shortcut_controls_key(kind))
         .gap(8.0)
@@ -2211,6 +2210,27 @@ fn hotkey_popover(s: &Launcher, editor: &HotkeyEditor, t: &Theme) -> El {
         .fill(if editor.recording { t.field } else { CLEAR })
         .child(keycaps)
         .child(feedback);
+    let close = liquid_glass::plain_button(
+        row()
+            .key("hotkey-popover-close")
+            .role("button")
+            .label("Close shortcut editor")
+            .description("Close the shortcut editor. Escape or Enter also closes it.")
+            .focusable(true)
+            .hit()
+            .h(28.0)
+            .px(9.0)
+            .gap(5.0)
+            .items_center()
+            .radius(14.0)
+            .cursor(Cursor::Pointer),
+        t,
+    )
+    .on_press(|s: &mut Launcher, _tx: &mut Tx| s.close_hotkey_editor())
+    .child(text("Close").font(sans(11.0, 450.0)).color(t.muted_text))
+    .child(keycap("Esc", t))
+    .child(text("or").font(sans(11.0, 450.0)).color(t.muted_text))
+    .child(keycap(platform_ui::enter_key(), t));
     let footer = row()
         .key("hotkey-popover-footer")
         .w_full()
@@ -2220,28 +2240,7 @@ fn hotkey_popover(s: &Launcher, editor: &HotkeyEditor, t: &Theme) -> El {
         .items_center()
         .child(text("ansa").font(sans(12.0, 600.0)).color(t.text))
         .child(el().grow(1.0))
-        .child(
-            row()
-                .key("hotkey-popover-close")
-                .role("button")
-                .label("Close shortcut editor")
-                .description("Close the shortcut editor. Escape or Enter also closes it.")
-                .focusable(true)
-                .hit()
-                .h(28.0)
-                .px(8.0)
-                .gap(5.0)
-                .items_center()
-                .radius(CHIP_RADIUS)
-                .fill(CLEAR)
-                .hover(t.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(|s: &mut Launcher, _tx: &mut Tx| s.close_hotkey_editor())
-                .child(text("Close").font(sans(11.0, 450.0)).color(t.muted_text))
-                .child(keycap("Esc", t))
-                .child(text("or").font(sans(11.0, 450.0)).color(t.muted_text))
-                .child(keycap(platform_ui::enter_key(), t)),
-        );
+        .child(close);
     t.popup(col(), 18.0)
         .key(HOTKEY_POPOVER_KEY)
         .role("dialog")
@@ -2260,6 +2259,6 @@ fn hotkey_popover(s: &Launcher, editor: &HotkeyEditor, t: &Theme) -> El {
         .continuous_corners()
         .on_press(|_: &mut Launcher, _: &mut Tx| {})
         .child(top)
-        .child(divider(t,false))
+        .child(divider(t, false))
         .child(footer)
 }

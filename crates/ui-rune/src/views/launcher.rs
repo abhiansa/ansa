@@ -16,6 +16,7 @@ use crate::extensions::{ExtensionConsoleKind, ExtensionMode, ExtensionView};
 use crate::features::{FeatureKind, FeatureMode, MAX_CLIPBOARD_PREVIEW_CHARS, quote_arguments};
 use crate::icon_tile::glyph_tile;
 use crate::icons::Icon;
+use crate::liquid_glass;
 use crate::platform_ui;
 use crate::setup::{step_body, step_title};
 use crate::theme::{
@@ -68,20 +69,19 @@ fn ghost_button<F>(key: &'static str, label: &'static str, t: Theme, f: F) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
-        .fill(t.tile)
+    let button = row()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .hit()
         .h(28.0)
-        .px(11.0)
+        .px(12.0)
         .center()
         .gap(5.0)
-        .radius(CONTROL_RADIUS)
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
+        .radius(14.0)
+        .cursor(Cursor::Pointer);
+    liquid_glass::button(button, &t, false)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(text(label).font(sans(12.0, 550.0)).color(t.text))
 }
@@ -97,21 +97,19 @@ where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
     let label = label.into();
-    let fill = if primary { t.accent_fill() } else { t.tile };
     let ink = if primary { t.on_accent } else { t.text };
-    row()
-        .fill(fill)
+    let button = row()
         .key(key)
         .role("button")
         .label(label.clone())
         .focusable(true)
         .hit()
         .h(30.0)
-        .px(12.0)
+        .px(13.0)
         .center()
-        .radius(CONTROL_RADIUS)
-        .hover(if primary { t.accent_strong } else { t.hover })
-        .cursor(Cursor::Pointer)
+        .radius(15.0)
+        .cursor(Cursor::Pointer);
+    liquid_glass::button(button, &t, primary)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(text(label).font(sans(12.0, 600.0)).color(ink))
 }
@@ -127,7 +125,8 @@ pub(super) fn icon_button<F>(
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    el().key(key)
+    let button = el()
+        .key(key)
         .role("button")
         .label(label)
         .help(label)
@@ -135,9 +134,9 @@ where
         .hit()
         .size(30.0, 30.0)
         .center()
-        .radius(CONTROL_RADIUS)
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
+        .radius(15.0)
+        .cursor(Cursor::Pointer);
+    liquid_glass::button(button, &t, false)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(centered_icon(glyph, 30.0, 16.0, t.muted_text, scale))
 }
@@ -604,11 +603,24 @@ pub(crate) fn view(s: &Launcher, cx: &mut Cx<Launcher>) -> El {
         panel = panel.child(deeplink_confirm_card(confirm, &t, ui_scale));
     }
 
+    let (rim_top, rim_bottom) = liquid_glass::window_rim(&t, effective_glass);
     let outline = el()
         .key("panel-outline")
         .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
         .radius(radius)
-        .border(1.0 / ui_scale, t.border)
+        .border_gradient(1.0 / ui_scale, rim_top, rim_bottom)
+        .box_shadow(rune::Shadow {
+            x: 0.0,
+            y: 1.0,
+            blur: 0.5,
+            spread: 0.0,
+            color: if t.dark {
+                Color::WHITE.alpha(0.10)
+            } else {
+                Color::WHITE.alpha(0.45)
+            },
+            inset: true,
+        })
         .inert();
     panel = panel.child(if ai_glass {
         outline
@@ -663,14 +675,14 @@ fn launcher_glass(surface: El, t: &Theme) -> El {
     if cfg!(target_os = "macos") {
         return t.macos_window_glass(surface);
     }
-    let params = MaterialParams::new().saturation(1.08);
+    let params = MaterialParams::new().saturation(1.25);
     let params = if cfg!(windows) {
         params
             .tint(t.background)
-            .tint_opacity(if t.dark { 0.66 } else { 0.06 })
-            .luminosity_opacity(if t.dark { 0.62 } else { 0.38 })
+            .tint_opacity(if t.dark { 0.62 } else { 0.05 })
+            .luminosity_opacity(if t.dark { 0.58 } else { 0.36 })
     } else {
-        params.luminosity_opacity(0.58).tint_opacity(0.10)
+        params.luminosity_opacity(0.56).tint_opacity(0.08)
     };
     surface.system_material_with(SystemMaterial::Glass, params)
 }
@@ -1022,33 +1034,36 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
             })
             .unwrap_or(ClipboardTypeFilter::All);
         bar = bar.child(
-            row()
-                .key("clipboard-type")
-                .role("button")
-                .label("Filter clipboard type")
-                .focusable(true)
-                .hit()
-                .h(30.0)
-                .px(10.0)
-                .gap(6.0)
-                .center()
-                .radius(CONTROL_RADIUS)
-                .hover(t.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(|s: &mut Launcher, _tx: &mut Tx| {
-                    s.local.clipboard_type_open = !s.local.clipboard_type_open;
+            liquid_glass::button(
+                row()
+                    .key("clipboard-type")
+                    .role("button")
+                    .label("Filter clipboard type")
+                    .focusable(true)
+                    .hit()
+                    .h(30.0)
+                    .px(11.0)
+                    .gap(6.0)
+                    .center()
+                    .radius(15.0)
+                    .cursor(Cursor::Pointer),
+                t,
+                false,
+            )
+            .on_press(|s: &mut Launcher, _tx: &mut Tx| {
+                s.local.clipboard_type_open = !s.local.clipboard_type_open;
+            })
+            .child(centered_icon(Icon::Layers, 30.0, 14.0, t.faint, scale))
+            .child(
+                text(if filter == ClipboardTypeFilter::All {
+                    "All Types".to_owned()
+                } else {
+                    filter.label().to_owned()
                 })
-                .child(centered_icon(Icon::Layers, 30.0, 14.0, t.faint, scale))
-                .child(
-                    text(if filter == ClipboardTypeFilter::All {
-                        "All Types".to_owned()
-                    } else {
-                        filter.label().to_owned()
-                    })
-                    .font(sans(12.0, 500.0))
-                    .color(t.muted_text),
-                )
-                .child(centered_icon(Icon::ChevronDown, 30.0, 12.0, t.faint, scale)),
+                .font(sans(12.0, 500.0))
+                .color(t.muted_text),
+            )
+            .child(centered_icon(Icon::ChevronDown, 30.0, 12.0, t.faint, scale)),
         );
     }
     if let Some(FeatureMode::Extensions(mode)) = s.local.mode.as_ref()
@@ -1056,27 +1071,30 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
     {
         let filter_label = s.extension_filter_label();
         bar = bar.child(
-            row()
-                .key("extension-filter")
-                .role("button")
-                .label(format!("Filter: {filter_label}"))
-                .focusable(true)
-                .hit()
-                .h(30.0)
-                .px(10.0)
-                .gap(6.0)
-                .center()
-                .radius(CONTROL_RADIUS)
-                .hover(t.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(|s: &mut Launcher, _tx: &mut Tx| s.toggle_extension_filter())
-                .child(centered_icon(Icon::Layers, 30.0, 13.0, t.faint, scale))
-                .child(
-                    text(filter_label)
-                        .font(sans(12.0, 500.0))
-                        .color(t.muted_text),
-                )
-                .child(centered_icon(Icon::ChevronDown, 30.0, 12.0, t.faint, scale)),
+            liquid_glass::button(
+                row()
+                    .key("extension-filter")
+                    .role("button")
+                    .label(format!("Filter: {filter_label}"))
+                    .focusable(true)
+                    .hit()
+                    .h(30.0)
+                    .px(11.0)
+                    .gap(6.0)
+                    .center()
+                    .radius(15.0)
+                    .cursor(Cursor::Pointer),
+                t,
+                false,
+            )
+            .on_press(|s: &mut Launcher, _tx: &mut Tx| s.toggle_extension_filter())
+            .child(centered_icon(Icon::Layers, 30.0, 13.0, t.faint, scale))
+            .child(
+                text(filter_label)
+                    .font(sans(12.0, 500.0))
+                    .color(t.muted_text),
+            )
+            .child(centered_icon(Icon::ChevronDown, 30.0, 12.0, t.faint, scale)),
         );
     }
     if s.setup.is_none()
@@ -1089,24 +1107,27 @@ fn header(s: &Launcher, t: &Theme, insets: rune::ChromeInsets, scale: f32) -> El
         && s.ai.config.enabled
     {
         bar = bar.child(
-            row()
-                .key("header-ask-ai")
-                .role("button")
-                .label("Ask AI")
-                .focusable(true)
-                .hit()
-                .h(30.0)
-                .px(8.0)
-                .gap(6.0)
-                .center()
-                .radius(CONTROL_RADIUS)
-                .hover(t.hover)
-                .cursor(Cursor::Pointer)
-                .on_press(|s: &mut Launcher, tx: &mut Tx| {
-                    s.open_launcher_ai(tx);
-                })
-                .child(text("Ask AI").font(sans(12.0, 500.0)).color(t.muted_text))
-                .child(keycap("Tab", *t).fill(CLEAR)),
+            liquid_glass::button(
+                row()
+                    .key("header-ask-ai")
+                    .role("button")
+                    .label("Ask AI")
+                    .focusable(true)
+                    .hit()
+                    .h(30.0)
+                    .px(9.0)
+                    .gap(6.0)
+                    .center()
+                    .radius(15.0)
+                    .cursor(Cursor::Pointer),
+                t,
+                false,
+            )
+            .on_press(|s: &mut Launcher, tx: &mut Tx| {
+                s.open_launcher_ai(tx);
+            })
+            .child(text("Ask AI").font(sans(12.0, 500.0)).color(t.muted_text))
+            .child(keycap("Tab", *t).fill(CLEAR)),
         );
     }
     if s.ai.quick.launcher_mode.shows_frame() && !s.ai.quick.launcher_mode.waiting() {
@@ -1500,6 +1521,12 @@ pub(crate) struct FloatingPillPalette {
     pub(crate) keycap_fill: Color,
     pub(crate) keycap_text: Color,
     pub(crate) glass: bool,
+    rim_top: Color,
+    rim_bottom: Color,
+    sheen_top: Color,
+    sheen_bottom: Color,
+    inner_glow: Color,
+    press: Color,
 }
 
 fn lerp_pill_color(a: Color, b: Color, t: f32) -> Color {
@@ -1513,6 +1540,25 @@ fn lerp_pill_color(a: Color, b: Color, t: f32) -> Color {
 
 impl FloatingPillPalette {
     pub(crate) fn from_theme(t: &Theme, panel_open: bool) -> Self {
+        let (rim_top, rim_bottom, sheen_top, sheen_bottom, inner_glow, press) = if t.dark {
+            (
+                Color::WHITE.alpha(0.42),
+                Color::WHITE.alpha(0.08),
+                Color::WHITE.alpha(0.14),
+                Color::BLACK.alpha(0.10),
+                Color::WHITE.alpha(0.28),
+                Color::BLACK.alpha(0.16),
+            )
+        } else {
+            (
+                Color::WHITE.alpha(0.96),
+                Color::BLACK.alpha(0.10),
+                Color::WHITE.alpha(0.40),
+                Color::BLACK.alpha(0.05),
+                Color::WHITE.alpha(0.85),
+                Color::BLACK.alpha(0.08),
+            )
+        };
         Self {
             fill: t.floating_fill(panel_open),
             shadow: t.elevation_shadow_color(),
@@ -1522,6 +1568,12 @@ impl FloatingPillPalette {
             keycap_fill: t.tile,
             keycap_text: t.muted_text,
             glass: t.glass,
+            rim_top,
+            rim_bottom,
+            sheen_top,
+            sheen_bottom,
+            inner_glow,
+            press,
         }
     }
 
@@ -1536,6 +1588,12 @@ impl FloatingPillPalette {
             keycap_fill: lerp_pill_color(self.keycap_fill, other.keycap_fill, t),
             keycap_text: lerp_pill_color(self.keycap_text, other.keycap_text, t),
             glass: if t >= 0.5 { other.glass } else { self.glass },
+            rim_top: lerp_pill_color(self.rim_top, other.rim_top, t),
+            rim_bottom: lerp_pill_color(self.rim_bottom, other.rim_bottom, t),
+            sheen_top: lerp_pill_color(self.sheen_top, other.sheen_top, t),
+            sheen_bottom: lerp_pill_color(self.sheen_bottom, other.sheen_bottom, t),
+            inner_glow: lerp_pill_color(self.inner_glow, other.inner_glow, t),
+            press: lerp_pill_color(self.press, other.press, t),
         }
     }
 }
@@ -1566,23 +1624,35 @@ pub(crate) fn floating_pill_with_palette(
         .gap(7.0)
         .center()
         .radius(18.0)
+        .continuous_corners()
         .fill(palette.fill);
     let pill = if palette.glass {
-        pill.continuous_corners()
-            .backdrop_blur(BackdropBlur::new(16.0).saturate(1.08))
+        pill.backdrop_blur(BackdropBlur::new(20.0).saturate(1.32).contrast(1.02))
     } else {
         pill
     };
-    pill.shadow_outside()
+    pill.gradient(palette.sheen_top, palette.sheen_bottom)
+        .border_gradient(1.0, palette.rim_top, palette.rim_bottom)
+        .shadow_outside()
         .box_shadow(rune::Shadow {
             x: 0.0,
-            y: 0.0,
-            blur: 6.0,
+            y: 1.0,
+            blur: 0.5,
             spread: 0.0,
+            color: palette.inner_glow,
+            inset: true,
+        })
+        .box_shadow(rune::Shadow {
+            x: 0.0,
+            y: 2.0,
+            blur: 10.0,
+            spread: -1.0,
             color: palette.shadow,
             inset: false,
         })
         .hover(palette.hover)
+        .press(palette.press)
+        .press_scale(0.97)
 }
 
 pub(crate) fn floating_pill(key: &'static str, label: String, panel_open: bool, t: &Theme) -> El {
@@ -2850,7 +2920,7 @@ fn clipboard_type_menu(s: &Launcher, t: &Theme, scale: f32) -> El {
                     .px(9.0)
                     .gap(8.0)
                     .items_center()
-                    .radius(CHIP_RADIUS)
+                    .radius(12.0)
                     .fill(if selected { t.selected(s.glass) } else { CLEAR })
                     .hover(t.hover)
                     .cursor(Cursor::Pointer)
@@ -3070,19 +3140,18 @@ fn chip_button<F>(key: &'static str, label: &'static str, t: Theme, f: F) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .hit()
         .h(24.0)
-        .px(8.0)
+        .px(10.0)
         .center()
-        .radius(7.0)
-        .fill(t.tile)
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
+        .radius(12.0)
+        .cursor(Cursor::Pointer);
+    liquid_glass::button(button, &t, false)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(text(label).font(sans(10.5, 550.0)).color(t.muted_text))
 }
@@ -4899,44 +4968,46 @@ fn form_view(s: &Launcher, t: &Theme) -> El {
                 tx.focus("search", false);
             }))
             .child(
-                row()
-                    .key("form-save")
-                    .role("button")
-                    .label(save_label)
-                    .focusable(true)
-                    .hit()
-                    .h(30.0)
-                    .px(11.0)
-                    .gap(8.0)
-                    .center()
-                    .radius(CONTROL_RADIUS)
-                    .fill(t.accent_fill())
-                    .hover(t.accent_strong)
-                    .cursor(Cursor::Pointer)
-                    .on_press(|s: &mut Launcher, tx: &mut Tx| {
-                        if s.save_form() {
-                            tx.focus("feature-search", false);
-                        }
-                    })
-                    .child(
-                        text(save_label.to_owned())
-                            .font(sans(12.0, 600.0))
-                            .color(t.on_accent),
-                    )
-                    .child(
-                        row()
-                            .h(20.0)
-                            .min_w(20.0)
-                            .px(5.0)
-                            .center()
-                            .radius(KEYCAP_RADIUS)
-                            .fill(t.on_accent.alpha(0.16))
-                            .child(
-                                text(platform_ui::enter_key())
-                                    .font(mono(10.0, 500.0))
-                                    .color(t.on_accent),
-                            ),
-                    ),
+                liquid_glass::button(
+                    row()
+                        .key("form-save")
+                        .role("button")
+                        .label(save_label)
+                        .focusable(true)
+                        .hit()
+                        .h(30.0)
+                        .px(12.0)
+                        .gap(8.0)
+                        .center()
+                        .radius(15.0)
+                        .cursor(Cursor::Pointer),
+                    t,
+                    true,
+                )
+                .on_press(|s: &mut Launcher, tx: &mut Tx| {
+                    if s.save_form() {
+                        tx.focus("feature-search", false);
+                    }
+                })
+                .child(
+                    text(save_label.to_owned())
+                        .font(sans(12.0, 600.0))
+                        .color(t.on_accent),
+                )
+                .child(
+                    row()
+                        .h(20.0)
+                        .min_w(20.0)
+                        .px(5.0)
+                        .center()
+                        .radius(KEYCAP_RADIUS)
+                        .fill(t.on_accent.alpha(0.16))
+                        .child(
+                            text(platform_ui::enter_key())
+                                .font(mono(10.0, 500.0))
+                                .color(t.on_accent),
+                        ),
+                ),
             ),
     );
     pane
@@ -5126,7 +5197,7 @@ fn action_panel(
                 .px(10.0)
                 .gap(10.0)
                 .items_center()
-                .radius(ROW_RADIUS)
+                .radius(12.0)
                 .fill(selection_fill(*t, s.glass, selected))
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
@@ -5655,31 +5726,24 @@ fn deeplink_confirm_button<F>(
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    let fill = if primary {
-        if focused {
-            t.accent_strong
-        } else {
-            t.accent_fill()
-        }
-    } else if focused {
-        t.selected(t.glass)
-    } else {
-        t.tile
-    };
     let ink = if primary { t.on_accent } else { t.text };
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .hit()
         .h(32.0)
-        .px(14.0)
+        .px(15.0)
         .center()
-        .radius(CONTROL_RADIUS)
-        .fill(fill)
-        .hover(if primary { t.accent_strong } else { t.hover })
-        .cursor(Cursor::Pointer)
+        .radius(16.0)
+        .cursor(Cursor::Pointer);
+    let button = if focused {
+        button.brightness(if primary { 1.18 } else { 1.12 })
+    } else {
+        button
+    };
+    liquid_glass::button(button, &t, primary)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(text(label).font(sans(12.0, 600.0)).color(ink))
 }
@@ -5994,27 +6058,31 @@ fn setup_footer_button<F>(
     key: &'static str,
     label: &'static str,
     t: Theme,
-    glass: bool,
+    _glass: bool,
     focused: bool,
     f: F,
 ) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
         .hit()
         .h(30.0)
-        .px(12.0)
+        .px(13.0)
         .center()
         .gap(5.0)
-        .radius(CONTROL_RADIUS)
-        .fill(if focused { t.selected(glass) } else { t.tile })
-        .hover(t.hover)
-        .cursor(Cursor::Pointer)
+        .radius(15.0)
+        .cursor(Cursor::Pointer);
+    let button = if focused {
+        button.brightness(1.12)
+    } else {
+        button
+    };
+    liquid_glass::button(button, &t, false)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| f(s, tx))
         .child(
             el().size(6.0, 6.0)

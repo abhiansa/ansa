@@ -1,6 +1,6 @@
 //! Semantic colour tokens and Liquid Glass surface styling for ansa.
 
-use rune::{BackdropBlur, Color, El, Shadow, el};
+use rune::{Color, El, Shadow, el};
 
 /// Horizontal launcher width (logical points), matching the reference panel.
 pub(crate) const WIDTH: f32 = 860.0;
@@ -238,32 +238,10 @@ impl Theme {
         }
     }
 
-    /// Filled primary button glass; slightly translucent so the backdrop reads through.
-    pub(crate) fn accent_fill(self) -> Color {
-        if self.glass {
-            self.accent.alpha(if self.dark { 0.86 } else { 0.84 })
-        } else {
-            self.accent
-        }
-    }
-
     /// In-window glass must sample our own content (including camera frames),
     /// so it is composited above the content instead of using a native underlay.
     pub(crate) fn popup(self, surface: El, blur: f32) -> El {
-        let surface = surface.shadow_outside().box_shadow(self.elevation_shadow());
-        if self.glass {
-            let tint = if self.dark {
-                rgb(0x262626).alpha(0.88)
-            } else {
-                rgb(0xf8f8f8).alpha(0.90)
-            };
-            surface
-                .continuous_corners()
-                .backdrop_blur(BackdropBlur::new(blur).saturate(1.08))
-                .fill(tint)
-        } else {
-            surface.fill(self.surface)
-        }
+        crate::liquid_glass::menu(surface, &self, blur)
     }
 
     /// Use AppKit's live material with a small tint above it to keep the

@@ -908,7 +908,6 @@ fn breadcrumb_menu(crumbs: &[BreadcrumbItem], selected: usize, t: &Theme) -> El 
         .label("Parent folders")
         .w(220.0)
         .radius(ROW_RADIUS)
-        .border(1.0, t.border)
         .anchored_fit(BREADCRUMB_MORE, Side::Bottom, Align::Start, 4.0)
         .modal_tx(true, |s: &mut Launcher, tx| s.disk_close_breadcrumb(tx))
         .child(list)

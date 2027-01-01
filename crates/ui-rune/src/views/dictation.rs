@@ -12,6 +12,7 @@ use crate::dictation::{
 };
 use crate::hotkeys::ShortcutKind;
 use crate::icons::Icon;
+use crate::liquid_glass;
 use crate::theme::{CHIP_RADIUS, CLEAR, Theme};
 use crate::views::ai::{mono, sans};
 use crate::views::settings::{
@@ -77,7 +78,7 @@ fn bar_stop_button<F>(t: &Theme, key: &'static str, action: F) -> El
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label("Stop and transcribe")
@@ -86,9 +87,8 @@ where
         .cursor(Cursor::Pointer)
         .size(36.0, 36.0)
         .center()
-        .radius(18.0)
-        .fill(t.surface_raised)
-        .hover(t.hover)
+        .radius(18.0);
+    liquid_glass::button(button, t, false)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| action(s, tx))
         .child(el().size(11.0, 11.0).radius(2.0).fill(t.text))
 }
@@ -97,7 +97,7 @@ fn bar_action_button<F>(t: &Theme, key: &'static str, label: &'static str, actio
 where
     F: Fn(&mut Launcher, &mut Tx) + 'static,
 {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label(label)
@@ -105,17 +105,16 @@ where
         .hit()
         .cursor(Cursor::Pointer)
         .h(34.0)
-        .px(14.0)
+        .px(15.0)
         .center()
-        .radius(17.0)
-        .fill(t.accent)
-        .hover(t.accent_strong)
+        .radius(17.0);
+    liquid_glass::button(button, t, true)
         .on_press(move |s: &mut Launcher, tx: &mut Tx| action(s, tx))
         .child(text(label).font(sans(12.5, 650.0)).color(t.on_accent))
 }
 
 fn bar_cancel_button(t: &Theme, key: &'static str) -> El {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label("Cancel dictation")
@@ -124,9 +123,8 @@ fn bar_cancel_button(t: &Theme, key: &'static str) -> El {
         .cursor(Cursor::Pointer)
         .size(26.0, 26.0)
         .center()
-        .radius(13.0)
-        .fill(CLEAR)
-        .hover(t.hover)
+        .radius(13.0);
+    liquid_glass::plain_button(button, t)
         .on_press(|s: &mut Launcher, tx: &mut Tx| s.dictation_cancel_from_ui(tx))
         .child(crate::views::centered_icon(
             Icon::Close,
@@ -138,7 +136,7 @@ fn bar_cancel_button(t: &Theme, key: &'static str) -> El {
 }
 
 fn bar_dismiss_button(t: &Theme, key: &'static str) -> El {
-    row()
+    let button = row()
         .key(key)
         .role("button")
         .label("Dismiss")
@@ -147,9 +145,8 @@ fn bar_dismiss_button(t: &Theme, key: &'static str) -> El {
         .cursor(Cursor::Pointer)
         .size(28.0, 28.0)
         .center()
-        .radius(14.0)
-        .fill(CLEAR)
-        .hover(t.hover)
+        .radius(14.0);
+    liquid_glass::plain_button(button, t)
         .on_press(|s: &mut Launcher, tx: &mut Tx| s.dictation_dismiss_notice(tx))
         .child(crate::views::centered_icon(
             Icon::Close,
@@ -161,15 +158,13 @@ fn bar_dismiss_button(t: &Theme, key: &'static str) -> El {
 }
 
 fn bar_pill(t: &Theme, width: f32) -> El {
-    row()
+    t.popup(row(), 22.0)
         .h(52.0)
         .w(width)
         .px(8.0)
         .gap(10.0)
         .items_center()
         .radius(26.0)
-        .fill(t.surface)
-        .border(1.0, t.border_strong)
 }
 
 fn preparing_bar(s: &Launcher, t: &Theme, transcribing: bool) -> El {
@@ -249,22 +244,23 @@ fn recording_bar(s: &Launcher, t: &Theme, mode: DictationMode) -> El {
 
 fn delivered_bar(t: &Theme, words: usize, heading: &'static str) -> El {
     let count = if words == 1 { "WORD" } else { "WORDS" };
-    row()
-        .h(52.0)
-        .px(8.0)
-        .pr(18.0)
-        .gap(10.0)
-        .items_center()
-        .radius(26.0)
-        .fill(t.surface)
-        .border(1.0, t.border_strong)
-        .child(circle_icon(Icon::Check, 36.0, t.tile, t.accent, 16.0))
-        .child(text(heading).font(sans(15.0, 500.0)).color(t.text))
-        .child(
-            text(format!("{words} {count}"))
-                .font(mono(10.5, 600.0))
-                .color(t.muted_text),
-        )
+    t.popup(
+        row()
+            .h(52.0)
+            .px(8.0)
+            .pr(18.0)
+            .gap(10.0)
+            .items_center()
+            .radius(26.0),
+        22.0,
+    )
+    .child(circle_icon(Icon::Check, 36.0, t.tile, t.accent, 16.0))
+    .child(text(heading).font(sans(15.0, 500.0)).color(t.text))
+    .child(
+        text(format!("{words} {count}"))
+            .font(mono(10.5, 600.0))
+            .color(t.muted_text),
+    )
 }
 
 fn message_card(
@@ -276,15 +272,17 @@ fn message_card(
     action: Option<(DictationNoticeAction, &'static str)>,
 ) -> El {
     let width = if action.is_some() { 552.0 } else { 486.0 };
-    let mut card = row()
-        .w(width)
-        .h(78.0)
-        .px(14.0)
-        .gap(12.0)
-        .items_center()
-        .radius(23.0)
-        .fill(t.surface)
-        .border(1.0, t.border_strong)
+    let mut card = t
+        .popup(
+            row()
+                .w(width)
+                .h(78.0)
+                .px(14.0)
+                .gap(12.0)
+                .items_center()
+                .radius(23.0),
+            22.0,
+        )
         .child(circle_icon(icon, 42.0, t.tile, icon_color, 19.0))
         .child(
             col()

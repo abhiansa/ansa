@@ -10,7 +10,7 @@ use crate::Launcher;
 use crate::file_browser::{BrowserMenu, FileBrowser, Location, PreviewContent, TypeFilter};
 use crate::file_search::{Preferences, display_path};
 use crate::icons::Icon;
-use crate::theme::{CONTROL_RADIUS, FLOATING_FOOTER_CLEARANCE, HEADER_HEIGHT, ROW_RADIUS, Theme};
+use crate::theme::{FLOATING_FOOTER_CLEARANCE, HEADER_HEIGHT, ROW_RADIUS, Theme};
 
 use super::FeatureView;
 use super::launcher::{MAX_SEARCH_RESULTS, list_shell, modal_overlay, split_layout_with_weights};
@@ -37,25 +37,25 @@ fn filter_chip(
     action: impl Fn(&mut Launcher, &mut Tx) + 'static,
 ) -> El {
     let label = label.into();
-    row()
+    let button = row()
         .key(key.into())
         .role("button")
         .label(label.clone())
         .focusable(true)
         .hit()
         .h(if glyph.is_some() { 26.0 } else { 22.0 })
-        .px(8.0)
+        .px(10.0)
         .gap(5.0)
         .items_center()
-        .radius(CONTROL_RADIUS)
-        .fill(if selected {
-            t.tile
-        } else {
-            rune::Color::TRANSPARENT
-        })
-        .hover(t.hover)
+        .radius(13.0)
         .cursor(Cursor::Pointer)
-        .on_press(action)
+        .on_press(action);
+    let button = if selected {
+        crate::liquid_glass::button(button, t, false)
+    } else {
+        crate::liquid_glass::plain_button(button, t)
+    };
+    button
         .children(glyph.map(|glyph| {
             icon(glyph.rune(), 13.0).color(if selected { t.text } else { t.muted_text })
         }))
@@ -264,7 +264,7 @@ pub(super) fn file_menu(s: &Launcher, t: &Theme) -> Option<El> {
                 .px(7.0)
                 .gap(7.0)
                 .items_center()
-                .radius(CONTROL_RADIUS)
+                .radius(12.0)
                 .fill(if active {
                     t.hover
                 } else {
