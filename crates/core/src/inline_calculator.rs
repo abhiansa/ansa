@@ -488,6 +488,7 @@ const CRYPTO: &[(&str, &str)] = &[
     ("DOT", "polkadot"),
     ("AVAX", "avalanche-2"),
     ("XMR", "monero"),
+    ("XNO", "nano"),
     ("LINK", "chainlink"),
     ("USDT", "tether"),
     ("USDC", "usd-coin"),

@@ -104,13 +104,19 @@ fn fiat_and_crypto_quotes_share_the_same_currency_base() {
     );
     let opts = Options {
         rates: Some(Arc::new(
-            [("EUR".into(), 1.25), ("BTC".into(), 50_000.0)].into(),
+            [
+                ("EUR".into(), 1.25),
+                ("BTC".into(), 50_000.0),
+                ("XNO".into(), 0.21),
+            ]
+            .into(),
         )),
         ..Options::default()
     };
     for (query, expected) in [
         ("10 USD to EUR", "8.00 EUR"),
         ("1 BTC to EUR", "40000.00 EUR"),
+        ("100 XNO to EUR", "16.80 EUR"),
     ] {
         assert!(
             matches!(evaluate(query, &opts), Some(ResultCard::Answer(answer)) if answer.display.replace(',', "") == expected),
