@@ -15,7 +15,6 @@ use super::centered_icon;
 use crate::Launcher;
 use crate::ai::{self, QuickMenu};
 use crate::icons::Icon;
-use crate::liquid_glass;
 use crate::platform_ui;
 use crate::theme::{
     CARD_RADIUS, CHIP_RADIUS, CLEAR, CONTROL_RADIUS, FLOATING_FOOTER_CLEARANCE,
@@ -50,17 +49,19 @@ where
     F: Fn(&mut Launcher, &mut rune::Tx) + 'static,
 {
     let button = row()
+        .fill(if primary { t.accent_fill() } else { t.tile })
         .key(key.into())
         .role("button")
         .label(label.to_owned())
         .focusable(true)
         .hit()
         .h(30.0)
-        .px(13.0)
+        .px(10.0)
         .center()
-        .radius(15.0)
+        .radius(CONTROL_RADIUS)
+        .hover(if primary { t.accent_strong } else { t.hover })
         .cursor(Cursor::Pointer);
-    liquid_glass::button(button, t, primary)
+    t.raised(button, primary)
         .on_press(move |s: &mut Launcher, tx: &mut rune::Tx| f(s, tx))
         .child(
             text(label.to_owned())
@@ -1023,7 +1024,7 @@ pub(crate) fn quick_menu_overlay(s: &Launcher, t: &Theme) -> El {
                 .px(10.0)
                 .gap(8.0)
                 .items_center()
-                .radius(12.0)
+                .radius(ROW_RADIUS)
                 .fill(if selected { t.selected(s.glass) } else { CLEAR })
                 .hover(t.hover)
                 .cursor(Cursor::Pointer)
@@ -1246,23 +1247,21 @@ pub(crate) fn chat_surface(s: &Launcher, t: &Theme, launcher_scale: Option<f32>)
                 .child(keycap(&platform_ui::shortcut_label("Ctrl K"), &t)),
         )
         .child(
-            liquid_glass::button(
-                row()
-                    .key("ai-chat-new")
-                    .role("button")
-                    .label("New chat")
-                    .focusable(true)
-                    .hit()
-                    .h(28.0)
-                    .px(11.0)
-                    .center()
-                    .radius(14.0)
-                    .cursor(Cursor::Pointer),
-                &t,
-                true,
-            )
-            .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| s.ai_new_chat_window())
-            .child(text("New chat").font(sans(11.5, 600.0)).color(t.on_accent)),
+            row()
+                .key("ai-chat-new")
+                .role("button")
+                .label("New chat")
+                .focusable(true)
+                .hit()
+                .h(28.0)
+                .px(9.0)
+                .center()
+                .radius(CHIP_RADIUS)
+                .fill(t.accent)
+                .hover(t.accent_strong)
+                .cursor(Cursor::Pointer)
+                .on_press(|s: &mut Launcher, _tx: &mut rune::Tx| s.ai_new_chat_window())
+                .child(text("New chat").font(sans(11.5, 600.0)).color(t.on_accent)),
         )
         .child(spacer())
         .child(

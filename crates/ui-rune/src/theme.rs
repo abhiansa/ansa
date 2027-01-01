@@ -1,6 +1,6 @@
 //! Semantic colour tokens and Liquid Glass surface styling for ansa.
 
-use rune::{Color, El, Shadow, el};
+use rune::{BackdropBlur, Color, El, Shadow, el};
 
 /// Horizontal launcher width (logical points), matching the reference panel.
 pub(crate) const WIDTH: f32 = 860.0;
@@ -238,10 +238,96 @@ impl Theme {
         }
     }
 
+    /// Filled primary button glass; slightly translucent so the backdrop reads through.
+    pub(crate) fn accent_fill(self) -> Color {
+        if self.glass {
+            self.accent.alpha(if self.dark { 0.86 } else { 0.84 })
+        } else {
+            self.accent
+        }
+    }
+
+    /// Raised edge treatment for glass surfaces: a lit top rim fading into a
+    /// darker lower edge plus a soft inner highlight just under the top border.
+    /// Returns `(rim_top, rim_bottom, inner_glow)`.
+    pub(crate) fn raised_colors(self, primary: bool, glass: bool) -> (Color, Color, Color) {
+        if primary {
+            if self.dark {
+                (
+                    Color::WHITE.alpha(0.70),
+                    Color::BLACK.alpha(0.18),
+                    Color::WHITE.alpha(0.50),
+                )
+            } else {
+                (
+                    Color::WHITE.alpha(0.30),
+                    Color::WHITE.alpha(0.04),
+                    Color::WHITE.alpha(0.24),
+                )
+            }
+        } else if glass {
+            if self.dark {
+                (
+                    Color::WHITE.alpha(0.24),
+                    Color::WHITE.alpha(0.04),
+                    Color::WHITE.alpha(0.18),
+                )
+            } else {
+                (
+                    Color::WHITE.alpha(0.80),
+                    Color::BLACK.alpha(0.07),
+                    Color::WHITE.alpha(0.65),
+                )
+            }
+        } else if self.dark {
+            (
+                Color::WHITE.alpha(0.12),
+                Color::WHITE.alpha(0.02),
+                Color::WHITE.alpha(0.08),
+            )
+        } else {
+            (
+                Color::WHITE.alpha(0.65),
+                Color::BLACK.alpha(0.05),
+                Color::WHITE.alpha(0.50),
+            )
+        }
+    }
+
+    /// Applies the raised glass edge to a surface while keeping its existing
+    /// fill, radius and hover styling.
+    pub(crate) fn raised(self, surface: El, primary: bool) -> El {
+        let (rim_top, rim_bottom, glow) = self.raised_colors(primary, self.glass);
+        surface
+            .border_gradient(1.0, rim_top, rim_bottom)
+            .box_shadow(Shadow {
+                x: 0.0,
+                y: 1.0,
+                blur: 0.5,
+                spread: 0.0,
+                color: glow,
+                inset: true,
+            })
+    }
+
     /// In-window glass must sample our own content (including camera frames),
     /// so it is composited above the content instead of using a native underlay.
     pub(crate) fn popup(self, surface: El, blur: f32) -> El {
-        crate::liquid_glass::menu(surface, &self, blur)
+        let surface = surface.shadow_outside().box_shadow(self.elevation_shadow());
+        let surface = if self.glass {
+            let tint = if self.dark {
+                rgb(0x262626).alpha(0.88)
+            } else {
+                rgb(0xf8f8f8).alpha(0.90)
+            };
+            surface
+                .continuous_corners()
+                .backdrop_blur(BackdropBlur::new(blur).saturate(1.08))
+                .fill(tint)
+        } else {
+            surface.fill(self.surface)
+        };
+        self.raised(surface, false)
     }
 
     /// Use AppKit's live material with a small tint above it to keep the

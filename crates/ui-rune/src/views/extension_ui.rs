@@ -15,7 +15,8 @@ use crate::icon_tile::glyph_tile;
 use crate::icons::Icon;
 use crate::platform_ui;
 use crate::theme::{
-    CARD_RADIUS, CLEAR, FLOATING_FOOTER_CLEARANCE, FLOATING_FOOTER_INSET, ROW_RADIUS, Theme,
+    CARD_RADIUS, CHIP_RADIUS, CLEAR, FLOATING_FOOTER_CLEARANCE, FLOATING_FOOTER_INSET, ROW_RADIUS,
+    Theme,
 };
 
 fn sans(size: f32, weight: f32) -> TextStyle {
@@ -348,7 +349,7 @@ pub(crate) fn filter_menu(s: &Launcher, mode: &ExtensionMode, t: &Theme, scale: 
                     .px(9.0)
                     .gap(8.0)
                     .items_center()
-                    .radius(12.0)
+                    .radius(CHIP_RADIUS)
                     .fill(if selected { t.selected(s.glass) } else { CLEAR })
                     .hover(t.hover)
                     .cursor(Cursor::Pointer)

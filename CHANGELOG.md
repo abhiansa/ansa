@@ -8,7 +8,7 @@ under Unreleased; landed changes are grouped by date.
 
 ### Changed
 
-- **Liquid glass controls.** The launcher and Settings windows use a clearer, more saturated live glass material with a lit window rim, buttons use glass capsule surfaces with a lit rim and press response, and menus and popovers use a thick glass material with stronger backdrop blur and saturation. The material styling is adapted from [rust-glass](https://github.com/MasterKPG/rust-glass) and applied through Rune's existing paint primitives and platform window materials on Windows, macOS and Linux.
+- **Raised glass edges.** The launcher shell, popups, floating footer pills and main buttons keep their existing colours, radii and spacing, with a subtle lit top rim, darker lower edge and inner highlight so the edges read as raised glass.
 - **Documentation.** Refreshed the README, roadmap and supporting docs to reflect the current cross-platform feature set and active work.
 - Launcher search results now use the full width of the window.
 - **Keyline Icons.** Ansa now uses Keyline Icons throughout its interface, including a filled puzzle piece over a circular backdrop blur for extensions and an aperture for Open Camera.
